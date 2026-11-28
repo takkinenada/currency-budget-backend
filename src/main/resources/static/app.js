@@ -17,6 +17,123 @@
         const mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
         let lastToggleAt = 0;
 
+        function injectCompactThemeStyles() {
+            if (document.getElementById('pcpCompactThemeStyles')) return;
+            const style = document.createElement('style');
+            style.id = 'pcpCompactThemeStyles';
+            style.textContent = `
+                .pcp-theme-compact-host {
+                    background: transparent !important;
+                    border: none !important;
+                    padding: 0 !important;
+                    box-shadow: none !important;
+                }
+                .pcp-desktop-theme-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 38px;
+                    height: 38px;
+                    padding: 0;
+                    border-radius: 11px;
+                    border: 1px solid #282E3A;
+                    background: #161B22;
+                    color: #F2F4F8;
+                    font-size: 16px;
+                    line-height: 1;
+                    cursor: pointer;
+                    transition: border-color 0.2s, background-color 0.2s, transform 0.15s;
+                }
+                .pcp-desktop-theme-btn:hover {
+                    border-color: #B6F24A;
+                    background: #1D222B;
+                }
+                .pcp-desktop-theme-btn:active {
+                    transform: scale(0.96);
+                }
+                [data-theme="light"] .pcp-desktop-theme-btn {
+                    border-color: #CBD5E1;
+                    background: #FFFFFF;
+                    color: #0F172A;
+                }
+                [data-theme="light"] .pcp-desktop-theme-btn:hover {
+                    border-color: #65A30D;
+                    background: #F8FAFC;
+                }
+                @media (max-width: 768px) {
+                    .pcp-desktop-theme-btn {
+                        display: none !important;
+                    }
+                }
+            `;
+            (document.head || document.documentElement).appendChild(style);
+        }
+
+        function ensureCompactDesktopThemeButton() {
+            injectCompactThemeStyles();
+            const setBtns = document.querySelectorAll('[data-theme-set]');
+            if (!setBtns.length) return;
+
+            const desktopBtns = Array.from(setBtns).filter((btn) => !btn.closest('#mobileMenu, .mobile-menu'));
+            const host = (desktopBtns[0] || setBtns[0]).parentElement;
+            if (!host) return;
+
+            setBtns.forEach((btn) => {
+                const pillWrap = btn.parentElement;
+                if (
+                    pillWrap &&
+                    pillWrap.closest('#mobileMenu, .mobile-menu') &&
+                    !pillWrap.querySelector('a, [data-modal]') &&
+                    pillWrap.textContent.replace(/Світла|Темна/g, '').trim() === ''
+                ) {
+                    pillWrap.hidden = true;
+                    pillWrap.style.display = 'none';
+                }
+                btn.hidden = true;
+                btn.style.display = 'none';
+            });
+
+            const mobileMenu = document.getElementById('mobileMenu') || document.querySelector('.mobile-menu');
+            if (mobileMenu) {
+                mobileMenu.querySelectorAll('*').forEach((el) => {
+                    if (el.children.length === 0 && el.textContent.trim() === 'Тема оформлення') {
+                        let row = el.parentElement;
+                        while (row && row !== mobileMenu) {
+                            if (row.querySelector('a, [data-modal]')) {
+                                row = null;
+                                break;
+                            }
+                            if (row.parentElement && row.parentElement.querySelector('a, [data-modal]')) {
+                                break;
+                            }
+                            row = row.parentElement;
+                        }
+                        const targetToHide = row || el;
+                        const prev = targetToHide.previousElementSibling;
+                        if (prev && !prev.querySelector('a, [data-modal]') && prev.textContent.trim() === '') {
+                            prev.hidden = true;
+                            prev.style.display = 'none';
+                        }
+                        targetToHide.hidden = true;
+                        targetToHide.style.display = 'none';
+                    }
+                });
+            }
+
+            host.classList.add('pcp-theme-compact-host');
+
+            if (!host.querySelector('.pcp-desktop-theme-btn')) {
+                const compactBtn = document.createElement('button');
+                compactBtn.type = 'button';
+                compactBtn.className = 'pcp-desktop-theme-btn';
+                compactBtn.setAttribute('data-theme-toggle', 'true');
+                compactBtn.setAttribute('aria-label', 'Змінити тему');
+                compactBtn.title = 'Змінити тему';
+                compactBtn.innerHTML = '<span class="pcp-desktop-theme-glyph" aria-hidden="true">☀️</span>';
+                host.appendChild(compactBtn);
+            }
+        }
+
         function getCurrentTheme() {
             const attr = document.documentElement.getAttribute('data-theme');
             if (attr === 'light' || attr === 'dark') return attr;
@@ -30,6 +147,8 @@
         function applyTheme(theme, persist) {
             const normalized = theme === 'light' ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', normalized);
+
+            ensureCompactDesktopThemeButton();
 
             if (persist) {
                 try {
@@ -51,13 +170,21 @@
                 btn.setAttribute('aria-pressed', String(active));
             });
 
+            const nextGlyph = normalized === 'light' ? '☾' : '☀️';
+            const nextLabel = normalized === 'light' ? 'Увімкнути темну тему' : 'Увімкнути світлу тему';
+
             const mobileGlyph = document.getElementById('mobileThemeGlyph');
             if (mobileGlyph) {
-                mobileGlyph.textContent = normalized === 'light' ? '☾' : '☀️';
+                mobileGlyph.textContent = nextGlyph;
             }
 
-            document.querySelectorAll('[data-theme-glyph], .mobile-theme-glyph').forEach((el) => {
-                el.textContent = normalized === 'light' ? '☾' : '☀️';
+            document.querySelectorAll('[data-theme-glyph], .mobile-theme-glyph, .pcp-desktop-theme-glyph').forEach((el) => {
+                el.textContent = nextGlyph;
+            });
+
+            document.querySelectorAll('.pcp-desktop-theme-btn, #mobileThemeIconBtn').forEach((btn) => {
+                btn.title = nextLabel;
+                btn.setAttribute('aria-label', nextLabel);
             });
         }
 
@@ -80,7 +207,7 @@
             }
 
             const toggleBtn = e.target.closest(
-                '#mobileThemeIconBtn, #mobileThemeBtn, [data-theme-toggle], .mobile-theme-btn, .theme-toggle-btn'
+                '.pcp-desktop-theme-btn, #mobileThemeIconBtn, #mobileThemeBtn, [data-theme-toggle], .mobile-theme-btn, .theme-toggle-btn'
             );
             if (toggleBtn) {
                 e.preventDefault();

@@ -1,4 +1,7 @@
 (() => {
+    if (window.__PCPickerProfileInitialized) return;
+    window.__PCPickerProfileInitialized = true;
+
     const TOKEN_KEY = 'pcpicker_jwt';
     const USER_KEY = 'pcpicker_user';
     const BASE_URL = ((window.PCPICKER_CONFIG && window.PCPICKER_CONFIG.apiBaseUrl) || '').replace(/\/+$/, '');
@@ -33,6 +36,183 @@
         const style = document.createElement('style');
         style.id = 'pcpEditModalDynamicStyles';
         style.textContent = `
+            .pcp-profile-menu-wrap {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+            }
+            .btn-header-profile.pcp-profile-trigger {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                height: 38px;
+                padding: 0 12px 0 6px;
+                border-radius: 999px;
+                border: 1px solid var(--pcp-border, #282E3A);
+                background: var(--pcp-surface, #161B22);
+                color: var(--pcp-text, #F2F4F8);
+                cursor: pointer;
+                transition: border-color 0.2s, background-color 0.2s;
+            }
+            .btn-header-profile.pcp-profile-trigger:hover,
+            .btn-header-profile.pcp-profile-trigger[aria-expanded="true"] {
+                border-color: var(--pcp-accent, #B6F02B);
+                background: var(--pcp-surface-2, #1D222B);
+            }
+            [data-theme="light"] .btn-header-profile.pcp-profile-trigger {
+                border-color: #CBD5E1;
+                background: #FFFFFF;
+                color: #0F172A;
+            }
+            [data-theme="light"] .btn-header-profile.pcp-profile-trigger:hover,
+            [data-theme="light"] .btn-header-profile.pcp-profile-trigger[aria-expanded="true"] {
+                border-color: #65A30D;
+                background: #F8FAFC;
+            }
+            .header-profile-name {
+                max-width: 132px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 13px;
+                font-weight: 700;
+                color: inherit;
+            }
+            .header-profile-count-badge {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 20px;
+                height: 20px;
+                padding: 0 6px;
+                border-radius: 999px;
+                background: rgba(182, 242, 74, 0.16);
+                color: #B6F24A;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11px;
+                font-weight: 700;
+                line-height: 1;
+            }
+            [data-theme="light"] .header-profile-count-badge {
+                background: rgba(101, 163, 13, 0.14);
+                color: #3D5E06;
+            }
+            .header-profile-chevron {
+                color: var(--pcp-text-muted, #939AA8);
+                flex-shrink: 0;
+                transition: transform 0.2s ease, color 0.2s ease;
+            }
+            .btn-header-profile.pcp-profile-trigger[aria-expanded="true"] .header-profile-chevron {
+                transform: rotate(180deg);
+                color: var(--pcp-accent, #B6F02B);
+            }
+            [data-theme="light"] .btn-header-profile.pcp-profile-trigger[aria-expanded="true"] .header-profile-chevron {
+                color: #3D5E06;
+            }
+            .pcp-profile-dropdown {
+                position: absolute;
+                top: calc(100% + 8px);
+                right: 0;
+                z-index: 60;
+                min-width: 224px;
+                padding: 6px;
+                border-radius: 14px;
+                border: 1px solid var(--pcp-border, #282E3A);
+                background: var(--pcp-surface, #161B22);
+                box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48);
+            }
+            .pcp-profile-dropdown[hidden] {
+                display: none !important;
+            }
+            [data-theme="light"] .pcp-profile-dropdown {
+                border-color: #CBD5E1;
+                background: #FFFFFF;
+                box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+            }
+            .pcp-profile-dropdown__header {
+                padding: 8px 10px 9px;
+            }
+            .pcp-profile-dropdown__name {
+                font-size: 13px;
+                font-weight: 700;
+                color: var(--pcp-text, #F2F4F8);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            [data-theme="light"] .pcp-profile-dropdown__name {
+                color: #0F172A;
+            }
+            .pcp-profile-dropdown__email {
+                margin-top: 2px;
+                font-size: 12px;
+                color: var(--pcp-text-muted, #939AA8);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            [data-theme="light"] .pcp-profile-dropdown__email {
+                color: #64748B;
+            }
+            .pcp-profile-dropdown__divider {
+                height: 1px;
+                margin: 4px 0;
+                background: var(--pcp-border, #282E3A);
+            }
+            [data-theme="light"] .pcp-profile-dropdown__divider {
+                background: #E2E8F0;
+            }
+            .pcp-profile-dropdown__item {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                width: 100%;
+                padding: 9px 10px;
+                border: none;
+                border-radius: 9px;
+                background: transparent;
+                color: var(--pcp-text, #F2F4F8);
+                font-family: inherit;
+                font-size: 13px;
+                font-weight: 600;
+                text-align: left;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .pcp-profile-dropdown__item:hover {
+                background: var(--pcp-surface-2, #1D222B);
+                color: var(--pcp-accent, #B6F02B);
+            }
+            [data-theme="light"] .pcp-profile-dropdown__item {
+                color: #0F172A;
+            }
+            [data-theme="light"] .pcp-profile-dropdown__item:hover {
+                background: #F1F5F9;
+                color: #3D5E06;
+            }
+            .pcp-profile-dropdown__item--danger:hover {
+                color: var(--pcp-red, #EF4444) !important;
+            }
+            .pcp-profile-dropdown__badge {
+                margin-left: auto;
+                padding: 2px 7px;
+                border-radius: 999px;
+                background: rgba(148, 163, 184, 0.14);
+                color: var(--pcp-text-muted, #939AA8);
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            @media (max-width: 480px) {
+                .btn-header-profile.pcp-profile-trigger {
+                    padding: 0 9px 0 5px;
+                    gap: 6px;
+                }
+                .header-profile-name {
+                    max-width: 78px;
+                    font-size: 12px;
+                }
+            }
             .pcp-password-wrap {
                 position: relative;
                 display: flex;
@@ -166,6 +346,7 @@
         token: localStorage.getItem(TOKEN_KEY) || null,
         user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
         authMode: 'login',
+        authRequestSeq: 0,
         savedBuilds: [],
         availableComponents: null,
         activeFilter: 'ALL',
@@ -173,6 +354,8 @@
         pendingSaveButton: null,
         editingBuildId: null
     };
+
+    let lastProfileMenuToggleAt = 0;
 
     const SCENARIO_LABELS = {
         GAMING: 'Ігри',
@@ -217,6 +400,16 @@
 
     function getItemName(item) {
         return item?.componentName || item?.name || 'Комплектуюча';
+    }
+
+    function getUserDisplayName(userObj, fallbackName) {
+        const explicitName = String(userObj?.name || '').trim();
+        if (explicitName) return explicitName;
+        const fallback = String(fallbackName || '').trim();
+        if (fallback) return fallback;
+        const emailPrefix = String(userObj?.email || '').split('@')[0].trim();
+        if (emailPrefix) return emailPrefix;
+        return 'Користувач';
     }
 
     function getOrCreateEmailErrorEl() {
@@ -342,7 +535,7 @@
     function saveSession(token, userObj, fallbackName) {
         const cleanToken = String(token || '').replace(/^Bearer\s+/i, '').trim();
         state.token = cleanToken;
-        const displayName = userObj?.name || fallbackName || userObj?.email?.split('@')[0] || 'User';
+        const displayName = getUserDisplayName(userObj, fallbackName);
         state.user = {
             id: userObj?.id || null,
             email: userObj?.email || '',
@@ -363,34 +556,94 @@
         closeMyBuildsView();
     }
 
+    function closeProfileDropdown() {
+        const menu = document.getElementById('profileDropdownMenu');
+        const trigger = document.getElementById('profileMenuTriggerBtn');
+        if (menu) menu.hidden = true;
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleProfileDropdown() {
+        const now = Date.now();
+        if (now - lastProfileMenuToggleAt < 120) return;
+        lastProfileMenuToggleAt = now;
+
+        const menu = document.getElementById('profileDropdownMenu');
+        const trigger = document.getElementById('profileMenuTriggerBtn');
+        if (!menu || !trigger) return;
+        const willOpen = menu.hidden;
+        menu.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', String(willOpen));
+    }
+
     function renderHeaderProfile() {
         const slot = document.getElementById('headerProfileSlot');
         if (!slot) return;
 
+        const existingMenu = document.getElementById('profileDropdownMenu');
+        const wasOpen = Boolean(existingMenu && !existingMenu.hidden);
+
         if (!state.token || !state.user) {
             slot.innerHTML = `<button type="button" class="btn-header-login" id="openAuthModalBtn">Увійти</button>`;
-            document.getElementById('openAuthModalBtn')?.addEventListener('click', () => openAuthModal('login'));
             return;
         }
 
-        const initial = (state.user.name || state.user.email || 'U').trim().charAt(0).toUpperCase();
+        const displayName = getUserDisplayName(state.user);
+        const initial = displayName.charAt(0).toUpperCase();
         const buildsCount = state.savedBuilds.length;
+        const tooltipText = state.user.email
+            ? `${displayName} (${state.user.email})`
+            : displayName;
 
         slot.innerHTML = `
-            <button type="button" class="btn-header-profile" id="openMyBuildsBtn" title="Мої збірки">
-                <span class="profile-avatar-circle">${escapeHtml(initial)}</span>
-                <span class="header-profile-label">Мої збірки · ${buildsCount}</span>
-            </button>
-            <button type="button" class="btn-header-logout" id="logoutBtn" title="Вийти">Вийти</button>
-        `;
+            <div class="pcp-profile-menu-wrap" id="profileMenuWrap">
+                <button
+                    type="button"
+                    class="btn-header-profile pcp-profile-trigger"
+                    id="profileMenuTriggerBtn"
+                    aria-haspopup="menu"
+                    aria-expanded="${wasOpen ? 'true' : 'false'}"
+                    title="${escapeHtml(tooltipText)}"
+                >
+                    <span class="profile-avatar-circle">${escapeHtml(initial)}</span>
+                    <span class="header-profile-name">${escapeHtml(displayName)}</span>
+                    <span class="header-profile-count-badge" title="Збережених збірок: ${buildsCount}">${buildsCount}</span>
+                    <svg class="header-profile-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
 
-        document.getElementById('openMyBuildsBtn')?.addEventListener('click', openMyBuildsView);
-        document.getElementById('logoutBtn')?.addEventListener('click', clearSession);
+                <div class="pcp-profile-dropdown" id="profileDropdownMenu" role="menu" ${wasOpen ? '' : 'hidden'}>
+                    <div class="pcp-profile-dropdown__header">
+                        <div class="pcp-profile-dropdown__name">${escapeHtml(displayName)}</div>
+                        ${state.user.email ? `<div class="pcp-profile-dropdown__email">${escapeHtml(state.user.email)}</div>` : ''}
+                    </div>
+                    <div class="pcp-profile-dropdown__divider"></div>
+                    <button type="button" class="pcp-profile-dropdown__item" id="menuMyBuildsBtn" role="menuitem">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span>Мої збірки</span>
+                        <span class="pcp-profile-dropdown__badge">${buildsCount}</span>
+                    </button>
+                    <button type="button" class="pcp-profile-dropdown__item pcp-profile-dropdown__item--danger" id="menuLogoutBtn" role="menuitem">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                        <span>Вийти</span>
+                    </button>
+                </div>
+            </div>
+        `;
     }
 
-    function openAuthModal(mode = 'login') {
-        state.authMode = mode;
-        const modal = document.getElementById('authModal');
+    function syncAuthModeUI(mode) {
+        const normalizedMode = mode === 'register' ? 'register' : 'login';
+        state.authMode = normalizedMode;
+        const isRegister = normalizedMode === 'register';
+
         const title = document.getElementById('authModalTitle');
         const nameGroup = document.getElementById('authNameGroup');
         const submitBtn = document.getElementById('authSubmitBtn');
@@ -401,31 +654,51 @@
         const passwordErr = document.getElementById('authPasswordError');
         const serverErr = document.getElementById('authServerError');
 
-        if (!modal) return;
-
-        setupPasswordVisibilityToggle();
-        resetPasswordVisibility();
-
-        document.querySelectorAll('.auth-tab').forEach((tab) => {
-            tab.classList.toggle('active', tab.dataset.authTab === mode);
+        document.querySelectorAll('#authModal .auth-tab').forEach((tab) => {
+            const isActive = tab.dataset.authTab === normalizedMode;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
         });
 
-        const isRegister = mode === 'register';
-        title.textContent = isRegister ? 'Створи акаунт' : 'Вхід у PCPicker';
-        nameGroup.hidden = !isRegister;
-        submitBtn.textContent = isRegister ? 'Створити акаунт' : 'Увійти';
-        switchBtn.textContent = isRegister ? 'Вже є акаунт? Увійти' : 'Немає акаунта? Зареєструватися';
+        if (title) {
+            title.textContent = isRegister ? 'Створи акаунт' : 'Вхід у PCPicker';
+        }
+        if (nameGroup) {
+            nameGroup.hidden = !isRegister;
+        }
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = isRegister ? 'Створити акаунт' : 'Увійти';
+        }
+        if (switchBtn) {
+            switchBtn.textContent = isRegister ? 'Вже є акаунт? Увійти' : 'Немає акаунта? Зареєструватися';
+        }
 
         if (emailInput) emailInput.classList.remove('input-invalid');
         if (emailErr) emailErr.hidden = true;
 
-        passwordInput.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
-        passwordInput.classList.remove('input-invalid');
-        passwordErr.textContent = isRegister
-            ? 'Мінімум 8 символів, хоча б 1 літера та 1 цифра'
-            : 'Мінімум 8 символів';
-        passwordErr.hidden = true;
-        serverErr.hidden = true;
+        if (passwordInput) {
+            passwordInput.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+            passwordInput.classList.remove('input-invalid');
+        }
+        if (passwordErr) {
+            passwordErr.textContent = isRegister
+                ? 'Мінімум 8 символів, хоча б 1 літера та 1 цифра'
+                : 'Мінімум 8 символів';
+            passwordErr.hidden = true;
+        }
+        if (serverErr) {
+            serverErr.hidden = true;
+        }
+    }
+
+    function openAuthModal(mode = 'login') {
+        const modal = document.getElementById('authModal');
+        if (!modal) return;
+
+        setupPasswordVisibilityToggle();
+        resetPasswordVisibility();
+        syncAuthModeUI(mode);
 
         modal.hidden = false;
         document.body.style.overflow = 'hidden';
@@ -505,10 +778,11 @@
             return;
         }
 
+        const requestId = ++state.authRequestSeq;
         submitBtn.disabled = true;
-        const defaultBtnLabel = isRegister ? 'Створити акаунт' : 'Увійти';
+
         const wakeTimer = setTimeout(() => {
-            if (submitBtn && submitBtn.disabled) {
+            if (submitBtn && submitBtn.disabled && state.authRequestSeq === requestId) {
                 submitBtn.textContent = 'Сервер прокидається (до 30 с)...';
             }
         }, 3500);
@@ -550,12 +824,16 @@
                 await saveBuildToProfile(payload, btn);
             }
         } catch (err) {
-            serverErr.textContent = err.message;
-            serverErr.hidden = false;
+            if (state.authRequestSeq === requestId) {
+                serverErr.textContent = err.message;
+                serverErr.hidden = false;
+            }
         } finally {
             clearTimeout(wakeTimer);
-            submitBtn.disabled = false;
-            submitBtn.textContent = defaultBtnLabel;
+            if (state.authRequestSeq === requestId) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = state.authMode === 'register' ? 'Створити акаунт' : 'Увійти';
+            }
         }
     }
 
@@ -935,25 +1213,65 @@
         injectEditModalStyles();
         setupPasswordVisibilityToggle();
         renderHeaderProfile();
+        syncAuthModeUI(state.authMode);
 
-        document.getElementById('closeAuthModalBtn')?.addEventListener('click', closeAuthModal);
-        document.getElementById('authModal')?.addEventListener('click', (e) => {
-            if (e.target.id === 'authModal') closeAuthModal();
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#openAuthModalBtn')) {
+                e.preventDefault();
+                openAuthModal('login');
+                return;
+            }
+
+            if (e.target.closest('#profileMenuTriggerBtn')) {
+                e.preventDefault();
+                toggleProfileDropdown();
+                return;
+            }
+
+            if (e.target.closest('#menuMyBuildsBtn')) {
+                e.preventDefault();
+                closeProfileDropdown();
+                openMyBuildsView();
+                return;
+            }
+
+            if (e.target.closest('#menuLogoutBtn')) {
+                e.preventDefault();
+                closeProfileDropdown();
+                clearSession();
+                return;
+            }
+
+            if (!e.target.closest('#profileMenuWrap')) {
+                closeProfileDropdown();
+            }
+
+            const tabBtn = e.target.closest('#authModal .auth-tab');
+            if (tabBtn) {
+                e.preventDefault();
+                state.authRequestSeq++;
+                syncAuthModeUI(tabBtn.dataset.authTab);
+                return;
+            }
+
+            if (e.target.closest('#authSwitchModeBtn')) {
+                e.preventDefault();
+                state.authRequestSeq++;
+                syncAuthModeUI(state.authMode === 'login' ? 'register' : 'login');
+                return;
+            }
+
+            if (e.target.closest('#closeAuthModalBtn') || e.target.id === 'authModal') {
+                closeAuthModal();
+            }
         });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                closeProfileDropdown();
                 closeAuthModal();
                 closeEditBuildModal();
             }
-        });
-
-        document.querySelectorAll('.auth-tab').forEach((tab) => {
-            tab.addEventListener('click', () => openAuthModal(tab.dataset.authTab));
-        });
-
-        document.getElementById('authSwitchModeBtn')?.addEventListener('click', () => {
-            openAuthModal(state.authMode === 'login' ? 'register' : 'login');
         });
 
         const emailInput = document.getElementById('authEmailInput');
@@ -1005,5 +1323,9 @@
         openMyBuilds: openMyBuildsView
     };
 
-    document.addEventListener('DOMContentLoaded', init);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
 })();
