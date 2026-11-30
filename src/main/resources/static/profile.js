@@ -38,6 +38,19 @@
         const style = document.createElement('style');
         style.id = 'pcpEditModalDynamicStyles';
         style.textContent = `
+            .build-card__actions {
+                min-width: 0;
+            }
+            .build-card__shop-btn {
+                min-width: 0;
+            }
+            .btn-save-build {
+                min-width: 0;
+                max-width: 100%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
             .pcp-profile-menu-wrap {
                 position: relative;
                 display: inline-flex;
@@ -892,7 +905,8 @@
         activeFilter: 'ALL',
         pendingSavePayload: null,
         pendingSaveButton: null,
-        editingBuildId: null
+        editingBuildId: null,
+        hiddenMainSiblings: []
     };
 
     let lastProfileMenuToggleAt = 0;
@@ -946,8 +960,27 @@
         return String(build?.buildId ?? build?.id ?? '');
     }
 
+    function getBuildCurrentPrice(build) {
+        return Number(build?.currentTotalPriceUah ?? build?.totalPrice ?? build?.savedTotalPriceUah ?? 0);
+    }
+
+    function getBuildSavedPrice(build) {
+        return Number(build?.savedTotalPriceUah ?? getBuildCurrentPrice(build));
+    }
+
+    function getBuildPriceDiff(build) {
+        if (build?.priceDiffUah !== undefined && build?.priceDiffUah !== null) {
+            return Number(build.priceDiffUah);
+        }
+        return getBuildCurrentPrice(build) - getBuildSavedPrice(build);
+    }
+
     function getItemName(item) {
         return item?.componentName || item?.name || 'Комплектуюча';
+    }
+
+    function getItemCurrentPrice(item) {
+        return Number(item?.currentPriceUah ?? item?.price ?? item?.savedPriceUah ?? 0);
     }
 
     function getUserDisplayName(userObj, fallbackName) {
@@ -1030,8 +1063,13 @@
     }
 
     function showToast(message) {
-        const container = document.getElementById('pcpToastContainer');
-        if (!container) return;
+        let container = document.getElementById('pcpToastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'pcpToastContainer';
+            container.className = 'pcp-toast-container';
+            document.body.appendChild(container);
+        }
         const toast = document.createElement('div');
         toast.className = 'pcp-toast';
         toast.textContent = message;
@@ -1828,7 +1866,7 @@
     async function fetchSavedBuilds() {
         if (!state.token) return [];
         try {
-            const list = await apiFetch('/api/builds');
+            const list = await apiFetch('/api/profile/builds');
             state.savedBuilds = Array.isArray(list) ? list : [];
 
             const validIds = new Set(state.savedBuilds.map((b) => getBuildId(b)));
@@ -1844,13 +1882,54 @@
             return state.savedBuilds;
         } catch (err) {
             console.warn('Помилка завантаження збірок:', err.message);
+            renderSavedBuildsGrid();
+            showToast(`Не вдалося завантажити збірки: ${err.message}`);
             return [];
         }
     }
 
+    function ensureMyBuildsViewSection() {
+        let view = document.getElementById('myBuildsView');
+        if (view) return view;
+
+        const host = document.getElementById('mainContent') || document.querySelector('main') || document.body;
+        view = document.createElement('section');
+        view.id = 'myBuildsView';
+        view.className = 'my-builds-section container';
+        view.hidden = true;
+        view.innerHTML = `
+            <div class="my-builds-header">
+                <div>
+                    <h1 class="my-builds-title">Мої збірки</h1>
+                    <p class="my-builds-subtitle">Збережені конфігурації ПК та відстеження змін цін</p>
+                </div>
+                <div class="my-builds-header-actions">
+                    <button type="button" class="btn-back-to-builder" id="closeMyBuildsBtn">← Назад до підбору</button>
+                </div>
+            </div>
+
+            <div class="my-builds-filters" id="myBuildsFilterBar">
+                <button type="button" class="filter-pill filter-chip active" data-filter="ALL">Усі</button>
+                <button type="button" class="filter-pill filter-chip" data-filter="GAMING">Ігри</button>
+                <button type="button" class="filter-pill filter-chip" data-filter="WORK">Монтаж і 3D</button>
+                <button type="button" class="filter-pill filter-chip" data-filter="OFFICE">Офіс і навчання</button>
+                <button type="button" class="filter-pill filter-chip" data-filter="UNIVERSAL">Універсальний</button>
+            </div>
+
+            <div class="my-builds-grid" id="savedBuildsGrid"></div>
+
+            <div class="my-builds-empty" id="savedBuildsEmpty" hidden>
+                <p>У вас поки немає збережених збірок у цій категорії.</p>
+                <button type="button" class="btn-back-to-builder" id="emptyGoPickerBtn" style="margin-top: 12px;">Підібрати ПК</button>
+            </div>
+        `;
+        host.appendChild(view);
+        return view;
+    }
+
     /* === Вибір та порівняння 2–3 збережених збірок === */
     function ensureCompareElements() {
-        const view = document.getElementById('myBuildsView');
+        const view = ensureMyBuildsViewSection();
         const grid = document.getElementById('savedBuildsGrid');
         if (!view || !grid) return {};
 
@@ -1976,7 +2055,9 @@
     function analyzeBuildMetrics(build) {
         const items = Array.isArray(build?.items) ? build.items : [];
         const byCat = {};
-        let totalTdp = 50; // Базове споживання системи (плата, накопичувачі, вентилятори)
+        let totalTdp = Number(build?.estimatedTdpWatts || 0);
+        const hasBackendTdp = totalTdp > 0;
+        if (!hasBackendTdp) totalTdp = 50;
         let psuWatts = 0;
 
         items.forEach((item) => {
@@ -1985,24 +2066,29 @@
             byCat[cat] = item;
 
             const name = getItemName(item);
-            const explicitWatts = Number(item.wattage ?? item.tdp ?? item.powerWattage ?? 0);
+            const explicitPsu = Number(item.psuWattage ?? 0);
+            const explicitWatts = Number(item.tdpWatts ?? item.wattage ?? item.tdp ?? item.powerWattage ?? 0);
 
             if (cat === 'PSU') {
-                if (explicitWatts > 0) {
+                if (explicitPsu > 0) {
+                    psuWatts = explicitPsu;
+                } else if (explicitWatts > 0) {
                     psuWatts = explicitWatts;
                 } else {
                     const m = name.match(/(\d{3,4})\s*(?:W|Вт|вт)/i);
                     psuWatts = m ? Number(m[1]) : 600;
                 }
-            } else if (explicitWatts > 0) {
-                totalTdp += explicitWatts;
-            } else if (cat === 'CPU') {
-                totalTdp += /i9|Ryzen 9/i.test(name) ? 150 : (/i7|Ryzen 7/i.test(name) ? 105 : 65);
-            } else if (cat === 'GPU') {
-                totalTdp += /4090|5090/i.test(name) ? 450
-                    : (/4080|5080|7900/i.test(name) ? 320
-                        : (/4070|5070|7800|7700/i.test(name) ? 220
-                            : (/4060|3060|7600|6600/i.test(name) ? 140 : 120)));
+            } else if (!hasBackendTdp) {
+                if (explicitWatts > 0) {
+                    totalTdp += explicitWatts;
+                } else if (cat === 'CPU') {
+                    totalTdp += /i9|Ryzen 9/i.test(name) ? 150 : (/i7|Ryzen 7/i.test(name) ? 105 : 65);
+                } else if (cat === 'GPU') {
+                    totalTdp += /4090|5090/i.test(name) ? 450
+                        : (/4080|5080|7900/i.test(name) ? 320
+                            : (/4070|5070|7800|7700/i.test(name) ? 220
+                                : (/4060|3060|7600|6600/i.test(name) ? 140 : 120)));
+                }
             }
         });
 
@@ -2047,7 +2133,7 @@
         if (filterBar) filterBar.hidden = true;
         compareView.hidden = false;
 
-        const prices = selectedBuilds.map((b) => Number(b.totalPrice) || 0);
+        const prices = selectedBuilds.map((b) => getBuildCurrentPrice(b));
         const minPrice = Math.min(...prices);
         const metricsList = selectedBuilds.map((b) => analyzeBuildMetrics(b));
 
@@ -2067,7 +2153,7 @@
         }).join('');
 
         const priceColsHtml = selectedBuilds.map((build) => {
-            const price = Number(build.totalPrice) || 0;
+            const price = getBuildCurrentPrice(build);
             const diff = price - minPrice;
             const pctDiff = minPrice > 0 ? Math.round((diff / minPrice) * 100) : 0;
             const isCheapest = diff === 0;
@@ -2112,10 +2198,11 @@
             const cells = metricsList.map((m) => {
                 const item = m.byCat[key];
                 if (!item) return `<td>—</td>`;
+                const itemPrice = getItemCurrentPrice(item);
                 return `
                     <td>
                         <div class="pcp-saved-cmp-part ${hasDiff ? 'is-diff' : ''}">${escapeHtml(getItemName(item))}</div>
-                        ${item.price ? `<span class="pcp-saved-cmp-part-price">${formatUah(item.price)}</span>` : ''}
+                        ${itemPrice > 0 ? `<span class="pcp-saved-cmp-part-price">${formatUah(itemPrice)}</span>` : ''}
                     </td>
                 `;
             }).join('');
@@ -2176,6 +2263,7 @@
     }
 
     function renderSavedBuildsGrid() {
+        ensureMyBuildsViewSection();
         const grid = document.getElementById('savedBuildsGrid');
         const emptyState = document.getElementById('savedBuildsEmpty');
         const filterBar = document.getElementById('myBuildsFilterBar');
@@ -2215,6 +2303,24 @@
             const dateText = formatSavedDate(build.createdAt);
             const items = Array.isArray(build.items) ? build.items : [];
 
+            const currentPrice = getBuildCurrentPrice(build);
+            const savedPrice = getBuildSavedPrice(build);
+            const priceDiff = getBuildPriceDiff(build);
+            const isCheaper = priceDiff < 0;
+
+            let priceHtml = `<div class="saved-card-price">${formatUah(currentPrice)}</div>`;
+            if (priceDiff !== 0) {
+                const badgeCls = isCheaper ? 'cheaper' : 'expensive';
+                const badgeSign = isCheaper ? '−' : '+';
+                priceHtml = `
+                    <div class="saved-price-row">
+                        <span class="saved-current-price">${formatUah(currentPrice)}</span>
+                        <span class="saved-old-price">${formatUah(savedPrice)}</span>
+                        <span class="price-delta-badge ${badgeCls}">${badgeSign}${formatUah(Math.abs(priceDiff))}</span>
+                    </div>
+                `;
+            }
+
             const partsHtml = items.map((item) => {
                 const cat = CATEGORY_LABELS[String(item.category || '').toUpperCase()] || item.category || '';
                 return `
@@ -2226,7 +2332,7 @@
             }).join('');
 
             return `
-                <article class="saved-build-card ${isSelected ? 'is-selected-for-compare' : ''}" data-build-id="${escapeHtml(id)}">
+                <article class="saved-build-card ${isSelected ? 'is-selected-for-compare' : ''} ${isCheaper ? 'is-cheaper' : ''}" data-build-id="${escapeHtml(id)}">
                     <div class="saved-card-compare-row">
                         <button
                             type="button"
@@ -2244,7 +2350,7 @@
                         <span class="tag ${tagClass}">${escapeHtml(scenarioName)}</span>
                     </div>
                     <h3 class="saved-card-title">${escapeHtml(title)}</h3>
-                    <div class="saved-card-price">${formatUah(build.totalPrice)}</div>
+                    ${priceHtml}
                     <div class="saved-card-parts">${partsHtml}</div>
                     <div class="saved-card-actions saved-card-actions--three">
                         <button type="button" class="btn-open-saved-build" data-action="open" data-id="${escapeHtml(id)}">
@@ -2265,28 +2371,53 @@
     }
 
     function openMyBuildsView() {
-        const view = document.getElementById('myBuildsView');
-        const mainContent = document.getElementById('mainContent');
-        if (!view || !mainContent) return;
-
         if (!state.token) {
             openAuthModal('login');
             return;
         }
 
+        const view = ensureMyBuildsViewSection();
+        const mainContent = document.getElementById('mainContent') || document.querySelector('main');
+
         state.isCompareViewOpen = false;
-        mainContent.hidden = true;
+
+        if (mainContent) {
+            if (mainContent.contains(view)) {
+                state.hiddenMainSiblings = [];
+                Array.from(mainContent.children).forEach((child) => {
+                    if (child !== view && !child.hidden) {
+                        child.hidden = true;
+                        state.hiddenMainSiblings.push(child);
+                    }
+                });
+                mainContent.hidden = false;
+            } else {
+                mainContent.hidden = true;
+            }
+        }
+
         view.hidden = false;
+        renderSavedBuildsGrid();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         fetchSavedBuilds();
     }
 
     function closeMyBuildsView() {
         const view = document.getElementById('myBuildsView');
-        const mainContent = document.getElementById('mainContent');
+        const mainContent = document.getElementById('mainContent') || document.querySelector('main');
         state.isCompareViewOpen = false;
         if (view) view.hidden = true;
-        if (mainContent) mainContent.hidden = false;
+
+        if (mainContent) {
+            if (view && mainContent.contains(view)) {
+                state.hiddenMainSiblings.forEach((el) => {
+                    el.hidden = false;
+                });
+                state.hiddenMainSiblings = [];
+            } else {
+                mainContent.hidden = false;
+            }
+        }
     }
 
     function openSavedBuildInMain(buildId) {
@@ -2296,11 +2427,13 @@
         const normalizedItems = (build.items || []).map((item) => ({
             ...item,
             componentName: getItemName(item),
-            name: getItemName(item)
+            name: getItemName(item),
+            price: getItemCurrentPrice(item)
         }));
 
         const normalizedBuild = {
             ...build,
+            totalPrice: getBuildCurrentPrice(build),
             items: normalizedItems
         };
 
@@ -2316,7 +2449,7 @@
 
     async function deleteSavedBuild(buildId) {
         try {
-            await apiFetch(`/api/builds/${encodeURIComponent(buildId)}`, { method: 'DELETE' });
+            await apiFetch(`/api/profile/builds/${encodeURIComponent(buildId)}`, { method: 'DELETE' });
             state.savedBuilds = state.savedBuilds.filter((b) => String(getBuildId(b)) !== String(buildId));
             state.selectedCompareIds.delete(String(buildId));
             if (state.selectedCompareIds.size < 2) {
@@ -2335,9 +2468,22 @@
         if (Array.isArray(state.availableComponents) && state.availableComponents.length > 0) {
             return state.availableComponents;
         }
-        const list = await apiFetch('/api/components');
-        state.availableComponents = Array.isArray(list) ? list : [];
-        return state.availableComponents;
+        const endpoints = ['/api/profile/components', '/api/components'];
+        for (const endpoint of endpoints) {
+            try {
+                const res = await apiFetch(endpoint);
+                const list = Array.isArray(res) ? res : (Array.isArray(res?.content) ? res.content : []);
+                if (list.length > 0) {
+                    state.availableComponents = list;
+                    return state.availableComponents;
+                }
+            } catch (err) {
+                if (err.status !== 404 && err.status !== 405) {
+                    throw err;
+                }
+            }
+        }
+        return [];
     }
 
     function ensureEditBuildModal() {
@@ -2376,7 +2522,7 @@
                         <strong id="editBuildTotalValue">0 ₴</strong>
                     </div>
                     <p id="editBuildError" class="auth-server-error" hidden></p>
-                    <button type="submit" id="editBuildSubmitBtn" class="btn-auth-submit">Зберегти зміни</button>
+                    <button type="submit" id="editBuildSubmitBtn" class="auth-submit-btn">Зберегти зміни</button>
                 </form>
             </div>
         `;
@@ -2431,7 +2577,7 @@
                 const cat = String(item.category || '').toUpperCase();
                 const catLabel = CATEGORY_LABELS[cat] || item.category || `Компонент ${idx + 1}`;
                 const sameCatComponents = components.filter((c) => {
-                    const cCat = String(c.category || '').toUpperCase();
+                    const cCat = String(c.category || c.type || '').toUpperCase();
                     if (cat === 'STORAGE' || cat === 'SSD') {
                         return cCat === 'STORAGE' || cCat === 'SSD';
                     }
@@ -2439,13 +2585,18 @@
                 });
 
                 const currentId = item.componentId ?? item.id;
-                const options = [...sameCatComponents];
+                const currentPrice = getItemCurrentPrice(item);
+                const options = sameCatComponents.map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    price: Number(c.price ?? c.priceUah ?? 0)
+                }));
+
                 if (!options.some((c) => String(c.id) === String(currentId))) {
                     options.unshift({
                         id: currentId,
                         name: getItemName(item),
-                        price: item.price || 0,
-                        category: item.category
+                        price: currentPrice
                     });
                 }
 
@@ -2521,7 +2672,7 @@
                 componentIds
             };
 
-            const updated = await apiFetch(`/api/builds/${encodeURIComponent(state.editingBuildId)}`, {
+            const updated = await apiFetch(`/api/profile/builds/${encodeURIComponent(state.editingBuildId)}`, {
                 method: 'PUT',
                 body: JSON.stringify(payload)
             });
@@ -2587,7 +2738,7 @@
         }
 
         try {
-            const saved = await apiFetch('/api/builds', {
+            const saved = await apiFetch('/api/profile/builds', {
                 method: 'POST',
                 body: JSON.stringify(payload)
             });
@@ -2601,13 +2752,14 @@
 
             if (btnEl) {
                 btnEl.classList.add('is-saved');
-                btnEl.textContent = '✓ Збережено в «Мої збірки»';
+                btnEl.textContent = '✓ Збережено';
+                btnEl.title = 'Збережено в «Мої збірки»';
             }
             showToast(`Збірку «${payload.title}» збережено!`);
         } catch (err) {
             if (btnEl) {
                 btnEl.disabled = false;
-                btnEl.textContent = 'Зберегти збірку';
+                btnEl.textContent = 'Зберегти';
             }
             showToast(`Помилка: ${err.message}`);
         }
@@ -2639,7 +2791,7 @@
             if (e.target.closest('#menuLogoutBtn')) {
                 closeProfileDropdown();
                 clearSession();
-                showToast('Ви виййшли з акаунта.');
+                showToast('Ви вийшли з акаунта.');
                 return;
             }
 
@@ -2660,6 +2812,32 @@
 
             if (e.target.closest('#authSwitchModeBtn')) {
                 syncAuthModeUI(state.authMode === 'login' ? 'register' : 'login');
+                return;
+            }
+
+            if (e.target.closest('#closeMyBuildsBtn') || e.target.closest('#emptyGoPickerBtn')) {
+                closeMyBuildsView();
+                return;
+            }
+
+            const chip = e.target.closest('#myBuildsFilterBar .filter-chip');
+            if (chip) {
+                document.querySelectorAll('#myBuildsFilterBar .filter-chip').forEach((c) => c.classList.remove('active'));
+                chip.classList.add('active');
+                state.activeFilter = chip.dataset.filter || 'ALL';
+                state.isCompareViewOpen = false;
+                renderSavedBuildsGrid();
+                return;
+            }
+
+            const gridActionBtn = e.target.closest('#savedBuildsGrid button[data-action]');
+            if (gridActionBtn) {
+                const action = gridActionBtn.dataset.action;
+                const id = gridActionBtn.dataset.id;
+                if (action === 'toggle-compare') toggleBuildCompareSelection(id);
+                if (action === 'open') openSavedBuildInMain(id);
+                if (action === 'edit') openEditBuildModal(id);
+                if (action === 'delete') deleteSavedBuild(id);
                 return;
             }
 
@@ -2694,30 +2872,6 @@
             if (pwdErr) pwdErr.hidden = true;
             const serverErr = document.getElementById('authServerError');
             if (serverErr) serverErr.hidden = true;
-        });
-
-        document.getElementById('closeMyBuildsBtn')?.addEventListener('click', closeMyBuildsView);
-        document.getElementById('emptyGoPickerBtn')?.addEventListener('click', closeMyBuildsView);
-
-        document.getElementById('myBuildsFilterBar')?.addEventListener('click', (e) => {
-            const chip = e.target.closest('.filter-chip');
-            if (!chip) return;
-            document.querySelectorAll('#myBuildsFilterBar .filter-chip').forEach((c) => c.classList.remove('active'));
-            chip.classList.add('active');
-            state.activeFilter = chip.dataset.filter || 'ALL';
-            state.isCompareViewOpen = false;
-            renderSavedBuildsGrid();
-        });
-
-        document.getElementById('savedBuildsGrid')?.addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-action]');
-            if (!btn) return;
-            const action = btn.dataset.action;
-            const id = btn.dataset.id;
-            if (action === 'toggle-compare') toggleBuildCompareSelection(id);
-            if (action === 'open') openSavedBuildInMain(id);
-            if (action === 'edit') openEditBuildModal(id);
-            if (action === 'delete') deleteSavedBuild(id);
         });
 
         document.addEventListener('keydown', (e) => {
