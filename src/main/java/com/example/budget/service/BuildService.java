@@ -1,9 +1,6 @@
 package com.example.budget.service;
 
-import com.example.budget.build.BuildGenerator;
-import com.example.budget.build.ComponentFilter;
-import com.example.budget.build.GeneratedBuild;
-import com.example.budget.build.PcBuild;
+import com.example.budget.build.*;
 import com.example.budget.dto.BuildRequest;
 import com.example.budget.dto.BuildResponse;
 import com.example.budget.dto.BuildResultResponse;
@@ -100,6 +97,8 @@ public class BuildService {
 
     private BuildResponse toResponse(GeneratedBuild generated, Currency currency) {
         PcBuild build = generated.build();
+        BuildPowerAndCompatibilityService.PowerSummary power = powerService.calculatePower(build.parts());
+
         List<BuildResponse.Part> parts = build.parts().stream()
                 .map(c -> new BuildResponse.Part(
                         c.getId(),
@@ -112,8 +111,14 @@ public class BuildService {
                         c.getShopUrl(),
                         buildAffiliatePath(c.getId()),
                         conversion.convert(c.getPriceUah(), Currency.UAH, currency),
-                        c.getPriceUah()))
+                        c.getPriceUah(),
+                        c.getSocket(),
+                        c.getMemoryType(),
+                        c.getFormFactor(),
+                        BuildPowerAndCompatibilityService.componentTdpWatts(c),
+                        BuildPowerAndCompatibilityService.componentPsuWattage(c)))
                 .toList();
+
         return new BuildResponse(
                 generated.profile(),
                 generated.profile().title(),
@@ -122,7 +127,9 @@ public class BuildService {
                 conversion.convert(build.totalPrice(), Currency.UAH, currency),
                 build.totalPrice(),
                 round1(build.performanceScore()),
-                round1(build.techScore()));
+                round1(build.techScore()),
+                power.estimatedTdpWatts(),
+                power.psuHeadroomWatts());
     }
 
     private static String buildAffiliatePath(Long componentId) {
@@ -132,4 +139,5 @@ public class BuildService {
     private static double round1(double value) {
         return Math.round(value * 10.0) / 10.0;
     }
+    private final BuildPowerAndCompatibilityService powerService = new BuildPowerAndCompatibilityService();
 }

@@ -63,6 +63,20 @@ class BuildServiceTest {
         assertThat(gpuPart.shopUrl()).isEqualTo("https://comfy.ua/gpu.html");
         assertThat(gpuPart.affiliateUrl()).isEqualTo("/api/affiliate/go/4");
         assertThat(gpuPart.priceUah()).isEqualByComparingTo("13500");
+
+        BuildResponse firstBuild = result.builds().get(0);
+        // CPU (65W) + GPU (115W) + 100W = 280W; PSU 650W -> запас 370W
+        assertThat(firstBuild.estimatedTdpWatts()).isEqualTo(280);
+        assertThat(firstBuild.psuHeadroomWatts()).isEqualTo(370);
+        assertThat(gpuPart.tdpWatts()).isEqualTo(115);
+        assertThat(gpuPart.psuWattage()).isNull();
+
+        BuildResponse.Part psuPart = firstBuild.parts().stream()
+                .filter(p -> p.type() == ComponentType.PSU)
+                .findFirst()
+                .orElseThrow();
+        assertThat(psuPart.psuWattage()).isEqualTo(650);
+        assertThat(psuPart.tdpWatts()).isNull();
     }
 
     private static PcComponent component(Long id, ComponentType type, String name, String brand, String price,
