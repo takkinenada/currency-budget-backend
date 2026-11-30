@@ -196,7 +196,6 @@
             applyTheme(next, true);
         }
 
-        // Делегована обробка кліків для десктопних і мобільних перемикачів теми
         document.addEventListener('click', (e) => {
             const setBtn = e.target.closest('[data-theme-set]');
             if (setBtn) {
@@ -237,10 +236,12 @@
         }
     })();
 
-    /* === 2. Основна логіка PCPicker (бюджет, сценарії, валюти, заміна деталей, магазини) === */
+    /* === 2. Основна логіка PCPicker === */
     function initApp() {
         const MIN_BUDGET_UAH = 15000;
         const MAX_BUDGET_UAH = 500000;
+        const SAFE_PSU_RATIO = 0.70; // Рекомендований безпечний запас навантаження БЖ (до 70%)
+        const WARN_PSU_RATIO = 0.85; // Критичний поріг навантаження БЖ (понад 85%)
 
         const CURRENCY_SYMBOLS = {
             UAH: '₴',
@@ -476,7 +477,172 @@
                     color: #F59E0B;
                     margin-bottom: 12px;
                 }
-                /* Центрування та внутрішній скрол модальних вікон без зміщення вниз на планшеті та телефоні */
+
+                /* === Блок сумісності та індикатора запасу БЖ на картці збірки === */
+                .build-card__compat-psu {
+                    margin: 12px 0 14px;
+                    padding: 11px 12px;
+                    border-radius: 12px;
+                    border: 1px solid #282E3A;
+                    background: #1D222B;
+                }
+                [data-theme="light"] .build-card__compat-psu {
+                    border-color: #E2E8F0;
+                    background: #F8FAFC;
+                }
+                .compat-badges-row {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px;
+                    margin-bottom: 10px;
+                }
+                .compat-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    height: 22px;
+                    padding: 0 8px;
+                    border-radius: 999px;
+                    font-size: 11px;
+                    font-weight: 700;
+                    line-height: 1;
+                    white-space: nowrap;
+                }
+                .compat-pill--ok {
+                    background: rgba(34, 197, 94, 0.14);
+                    color: #22C55E;
+                }
+                [data-theme="light"] .compat-pill--ok {
+                    color: #15803D;
+                }
+                .compat-pill--warn {
+                    background: rgba(245, 158, 11, 0.16);
+                    color: #F59E0B;
+                }
+                [data-theme="light"] .compat-pill--warn {
+                    color: #B45309;
+                }
+                .compat-pill--danger {
+                    background: rgba(239, 68, 68, 0.16);
+                    color: #EF4444;
+                }
+                [data-theme="light"] .compat-pill--danger {
+                    color: #B91C1C;
+                }
+                .compat-pill--neutral {
+                    background: rgba(148, 163, 184, 0.14);
+                    color: #939AA8;
+                }
+                [data-theme="light"] .compat-pill--neutral {
+                    color: #475569;
+                }
+                .psu-meter__head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #939AA8;
+                    margin-bottom: 6px;
+                }
+                [data-theme="light"] .psu-meter__head {
+                    color: #475569;
+                }
+                .psu-meter__val {
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: #F2F4F8;
+                }
+                [data-theme="light"] .psu-meter__val {
+                    color: #0F172A;
+                }
+                .psu-meter__val.is-warn {
+                    color: #F59E0B;
+                }
+                .psu-meter__val.is-danger {
+                    color: #EF4444;
+                }
+                .psu-meter__track {
+                    width: 100%;
+                    height: 6px;
+                    border-radius: 999px;
+                    background: #282E3A;
+                    overflow: hidden;
+                }
+                [data-theme="light"] .psu-meter__track {
+                    background: #E2E8F0;
+                }
+                .psu-meter__fill {
+                    height: 100%;
+                    border-radius: 999px;
+                    background: #22C55E;
+                    transition: width 0.25s ease, background-color 0.25s ease;
+                }
+                .psu-meter__fill.is-warn {
+                    background: #F59E0B;
+                }
+                .psu-meter__fill.is-danger {
+                    background: #EF4444;
+                }
+                .psu-warning-box {
+                    margin-top: 8px;
+                    padding: 8px 10px;
+                    border-radius: 8px;
+                    font-size: 12px;
+                    line-height: 16px;
+                    font-weight: 600;
+                }
+                .psu-warning-box--warn {
+                    background: rgba(245, 158, 11, 0.14);
+                    border: 1px solid rgba(245, 158, 11, 0.42);
+                    color: #FBBF24;
+                }
+                [data-theme="light"] .psu-warning-box--warn {
+                    color: #B45309;
+                }
+                .psu-warning-box--danger {
+                    background: rgba(239, 68, 68, 0.14);
+                    border: 1px solid rgba(239, 68, 68, 0.42);
+                    color: #F87171;
+                }
+                [data-theme="light"] .psu-warning-box--danger {
+                    color: #B91C1C;
+                }
+
+                /* === Розрахунок зміни споживання / запасу БЖ у модалці «Замінити» === */
+                .replace-psu-delta {
+                    margin-top: 6px;
+                    padding: 5px 8px;
+                    border-radius: 7px;
+                    background: rgba(148, 163, 184, 0.1);
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 11px;
+                    line-height: 15px;
+                    color: #939AA8;
+                }
+                [data-theme="light"] .replace-psu-delta {
+                    color: #475569;
+                }
+                .replace-psu-delta.is-warn {
+                    background: rgba(245, 158, 11, 0.14);
+                    color: #F59E0B;
+                    font-weight: 700;
+                }
+                [data-theme="light"] .replace-psu-delta.is-warn {
+                    color: #B45309;
+                }
+                .replace-psu-delta.is-danger {
+                    background: rgba(239, 68, 68, 0.15);
+                    color: #EF4444;
+                    font-weight: 700;
+                }
+                [data-theme="light"] .replace-psu-delta.is-danger {
+                    color: #B91C1C;
+                }
+
+                /* Центрування та внутрішній скрол модальних вікон */
                 .modal-backdrop:not([hidden]) {
                     position: fixed !important;
                     inset: 0 !important;
@@ -721,6 +887,8 @@
                 EUR: 45.0
             },
             promoByComponentId: {},
+            catalogById: {},
+            catalogByName: {},
             cpuBrands: new Set(),
             gpuBrands: new Set(),
             lastBuilds: [],
@@ -763,9 +931,10 @@
         const replaceModalSubtitle = document.getElementById('replaceModalSubtitle');
         const replaceModalList = document.getElementById('replaceModalList');
 
-        // Завантаження курсів валют та промо-міток із API
+        // Попереднє завантаження курсів, промо-міток і довідника комплектуючих (для точних TDP/сокетів/форм-факторів)
         fetchRates();
         fetchPromoLabels();
+        fetchComponentsCatalog();
 
         async function fetchRates() {
             try {
@@ -788,9 +957,7 @@
                     }
                 }
                 updateBudgetHint();
-            } catch (e) {
-                // Використовуємо резервні курси, якщо запит тимчасово недоступний
-            }
+            } catch (e) {}
         }
 
         async function fetchPromoLabels() {
@@ -807,9 +974,29 @@
                         state.promoByComponentId[String(id)] = String(label);
                     }
                 });
-            } catch (e) {
-                // Промо-мітки також зчитуються напряму з BuildResponse.Part
-            }
+            } catch (e) {}
+        }
+
+        async function fetchComponentsCatalog() {
+            try {
+                const response = await fetch(apiUrl('/api/components'));
+                if (!response.ok) return;
+                const list = await response.json();
+                if (!Array.isArray(list)) return;
+
+                list.forEach((item) => {
+                    if (item.id != null) {
+                        state.catalogById[String(item.id)] = item;
+                    }
+                    if (item.name) {
+                        state.catalogByName[String(item.name).trim().toLowerCase()] = item;
+                    }
+                });
+
+                if (state.hasGenerated && state.lastBuilds.length > 0) {
+                    renderResults(state.lastBuilds, state.lastBudgetAmount, state.lastCurrency);
+                }
+            } catch (e) {}
         }
 
         function showToastMessage(message) {
@@ -859,7 +1046,6 @@
             }
         }
 
-        // Форматування чисел із нерозривним пробілом, щоб символ валюти не переносився окремо
         function formatNumber(num) {
             return Math.round(Number(num) || 0)
                 .toString()
@@ -912,7 +1098,7 @@
             document.body.style.overflow = '';
         }
 
-        // Мобільне бургер-меню (із захистом від дублюючого обробника)
+        // Мобільне бургер-меню
         let lastBurgerToggleAt = 0;
 
         function getMobileMenuElements() {
@@ -1047,7 +1233,7 @@
             });
         });
 
-        // Перемикач сценаріїв підбору («Ігри», «Робота і монтаж», «Офіс і навчання»)
+        // Перемикач сценаріїв підбору
         document.querySelectorAll('.scenario-chip').forEach((chip) => {
             chip.addEventListener('click', () => {
                 const nextScenario = chip.getAttribute('data-scenario');
@@ -1414,7 +1600,6 @@
             'КОРПУС': 'CASE'
         };
 
-        // Вага кожної категорії комплектуючих у розрахунку шкал порівняння (1-10)
         const SCORE_WEIGHTS = {
             GPU:         { gaming: 0.60, work: 0.28, tech: 0.35 },
             CPU:         { gaming: 0.28, work: 0.48, tech: 0.30 },
@@ -1580,6 +1765,151 @@
             return s;
         }
 
+        /* === Визначення технічних характеристик (Сокет, DDR4/DDR5, Форм-фактор, TDP/БЖ) === */
+        function extractPartHardwareSpecs(rawPart, rawCat) {
+            const componentId = rawPart.componentId ?? rawPart.id ?? null;
+            const name = String(rawPart.name || rawPart.componentName || '');
+            const catalogItem = (componentId !== null && state.catalogById[String(componentId)])
+                || state.catalogByName[name.trim().toLowerCase()]
+                || {};
+
+            const merged = { ...catalogItem, ...rawPart };
+            const fullText = `${name} ${merged.specs || ''}`;
+
+            // Сокет
+            const socketMatch = fullText.match(/\b(AM5|AM4|LGA\s?1851|LGA\s?1700|LGA\s?1200)\b/i);
+            let socket = merged.socket || (socketMatch ? socketMatch[1].replace(/\s+/g, '').toUpperCase() : '');
+            if (!socket && (rawCat === 'CPU' || rawCat === 'MOTHERBOARD')) {
+                if (/Ryzen\s+(?:5|7|9)\s+(?:7\d{3}|8\d{3}|9\d{3})/i.test(name) || /\b(B650|A620|X670|X870|B850)\b/i.test(name)) {
+                    socket = 'AM5';
+                } else if (/Ryzen\s+(?:3|5|7|9)\s+(?:3\d{3}|4\d{3}|5\d{3})/i.test(name) || /\b(B550|A520|B450|X570)\b/i.test(name)) {
+                    socket = 'AM4';
+                } else if (/Core\s+i[3579]-1[234]\d{3}/i.test(name) || /\b(H610|B660|B760|Z690|Z790)\b/i.test(name)) {
+                    socket = 'LGA1700';
+                } else if (/Core\s+Ultra\s+[579]/i.test(name) || /\b(Z890|B860)\b/i.test(name)) {
+                    socket = 'LGA1851';
+                }
+            }
+
+            // Тип пам'яті (DDR4 / DDR5)
+            const ramMatch = fullText.match(/\b(DDR5|DDR4)\b/i);
+            let ramType = merged.ramType || merged.memoryType || (ramMatch ? ramMatch[1].toUpperCase() : '');
+            if (!ramType && (rawCat === 'CPU' || rawCat === 'MOTHERBOARD')) {
+                if (socket === 'AM5' || socket === 'LGA1851') ramType = 'DDR5';
+                else if (socket === 'AM4') ramType = 'DDR4';
+            }
+
+            // Форм-фактор (ATX / Micro-ATX / Mini-ITX / E-ATX)
+            const ffMatch = fullText.match(/\b(E-ATX|Micro-ATX|mATX|Mini-ITX|ITX|ATX)\b/i);
+            let formFactor = merged.formFactor || (ffMatch ? ffMatch[1] : '');
+            if (/micro-?atx|matx/i.test(formFactor)) formFactor = 'Micro-ATX';
+            else if (/mini-?itx|itx/i.test(formFactor)) formFactor = 'Mini-ITX';
+            else if (/e-?atx/i.test(formFactor)) formFactor = 'E-ATX';
+            else if (/atx/i.test(formFactor)) formFactor = 'ATX';
+
+            // Споживання (TDP) або потужність БЖ у Вт
+            let wattage = Number(merged.wattage ?? merged.tdp ?? merged.powerWattage ?? 0);
+            if (rawCat === 'PSU') {
+                if (!wattage) {
+                    const psuMatch = name.match(/(\d{3,4})\s*(?:W|Вт|вт)/i);
+                    wattage = psuMatch ? Number(psuMatch[1]) : 600;
+                }
+            } else if (!wattage) {
+                if (rawCat === 'CPU') {
+                    wattage = /i9|Ultra 9|Ryzen 9/i.test(name) ? 150
+                        : (/i7|Ultra 7|Ryzen 7/i.test(name) ? 105
+                            : (/i5|Ultra 5|Ryzen 5/i.test(name) ? 65 : 55));
+                } else if (rawCat === 'GPU') {
+                    wattage = /4090|5090/i.test(name) ? 450
+                        : (/4080|5080|7900\s*XTX/i.test(name) ? 320
+                            : (/7900\s*XT|4070\s*Ti|5070\s*Ti/i.test(name) ? 285
+                                : (/4070|5070|7800\s*XT|7700\s*XT/i.test(name) ? 220
+                                    : (/4060\s*Ti|3060\s*Ti|6750|6700/i.test(name) ? 175
+                                        : (/4060|3060|7600|6650|6600/i.test(name) ? 135 : 115)))));
+                } else if (rawCat === 'RAM') {
+                    wattage = 10;
+                } else if (rawCat === 'STORAGE') {
+                    wattage = 8;
+                } else if (rawCat === 'MOTHERBOARD') {
+                    wattage = 35;
+                }
+            }
+
+            return {
+                socket: socket || null,
+                ramType: ramType || null,
+                formFactor: formFactor || null,
+                wattage
+            };
+        }
+
+        function evaluateBuildCompatAndPsu(partsList) {
+            const byCat = {};
+            let totalConsumption = 20; // Базове живлення корпусних вентиляторів та периферії
+            let psuWatts = 0;
+
+            partsList.forEach((p) => {
+                if (p.rawCategory) byCat[p.rawCategory] = p;
+                if (p.rawCategory === 'PSU') {
+                    psuWatts = Number(p.wattage) || 600;
+                } else {
+                    totalConsumption += Number(p.wattage) || 0;
+                }
+            });
+
+            const cpu = byCat.CPU;
+            const mb = byCat.MOTHERBOARD;
+            const ram = byCat.RAM;
+            const pcCase = byCat.CASE;
+
+            const issues = [];
+            if (cpu?.socket && mb?.socket && cpu.socket !== mb.socket) {
+                issues.push(`Несумісний сокет: ${cpu.socket} ≠ ${mb.socket}`);
+            }
+            if (mb?.ramType && ram?.ramType && mb.ramType !== ram.ramType) {
+                issues.push(`Несумісна пам'ять: ${mb.ramType} ≠ ${ram.ramType}`);
+            }
+            if (pcCase?.formFactor && mb?.formFactor) {
+                if (pcCase.formFactor === 'Micro-ATX' && (mb.formFactor === 'ATX' || mb.formFactor === 'E-ATX')) {
+                    issues.push(`Плата ${mb.formFactor} не вміститься в корпус Micro-ATX`);
+                } else if (pcCase.formFactor === 'Mini-ITX' && mb.formFactor !== 'Mini-ITX') {
+                    issues.push(`Плата ${mb.formFactor} не вміститься в корпус Mini-ITX`);
+                }
+            }
+
+            const socketLabel = mb?.socket || cpu?.socket || '';
+            const ramLabel = mb?.ramType || ram?.ramType || '';
+            const formFactorLabel = mb?.formFactor || pcCase?.formFactor || '';
+
+            const loadRatio = psuWatts > 0 ? totalConsumption / psuWatts : 0;
+            const loadPct = psuWatts > 0 ? Math.round(loadRatio * 100) : 0;
+            const safeLimitWatts = Math.round(psuWatts * SAFE_PSU_RATIO);
+            const safeReserveWatts = safeLimitWatts - totalConsumption;
+            const recommendedPsuWatts = Math.ceil(totalConsumption / SAFE_PSU_RATIO / 50) * 50;
+
+            let psuStatus = 'ok';
+            if (psuWatts > 0 && loadRatio > WARN_PSU_RATIO) {
+                psuStatus = 'danger';
+            } else if (psuWatts > 0 && loadRatio > SAFE_PSU_RATIO) {
+                psuStatus = 'warn';
+            }
+
+            return {
+                byCat,
+                totalConsumption,
+                psuWatts,
+                loadPct,
+                safeLimitWatts,
+                safeReserveWatts,
+                recommendedPsuWatts,
+                psuStatus,
+                issues,
+                socketLabel,
+                ramLabel,
+                formFactorLabel
+            };
+        }
+
         function normalizeParts(build) {
             const rawParts = build.parts || build.components || [];
             return rawParts.map((p) => {
@@ -1601,13 +1931,17 @@
                 const isSponsored = Boolean(p.sponsored || apiPromoLabel);
                 const promoLabel = apiPromoLabel || (isSponsored ? 'Реклама' : '');
 
+                const hwSpecs = extractPartHardwareSpecs(p, rawCat);
+
                 return {
                     componentId,
                     rawCategory: rawCat,
                     categoryLabel: CATEGORY_LABELS[rawCat] || 'Комплектуюча',
                     name: p.name || 'Комплектуюча',
-                    socket: p.socket || null,
-                    ramType: p.ramType || p.memoryType || null,
+                    socket: hwSpecs.socket,
+                    ramType: hwSpecs.ramType,
+                    formFactor: hwSpecs.formFactor,
+                    wattage: hwSpecs.wattage,
                     brand: p.brand || p.manufacturer || null,
                     priceUah,
                     displayPrice,
@@ -1620,6 +1954,64 @@
             });
         }
 
+        function renderBuildCompatAndPsuHtml(compatInfo) {
+            const badges = [];
+            if (compatInfo.issues.length === 0) {
+                badges.push(`<span class="compat-pill compat-pill--ok">✓ Усе сумісно</span>`);
+            } else {
+                badges.push(`<span class="compat-pill compat-pill--danger" title="${escapeHtml(compatInfo.issues.join('; '))}">✕ ${escapeHtml(compatInfo.issues[0])}</span>`);
+            }
+            if (compatInfo.socketLabel) {
+                badges.push(`<span class="compat-pill compat-pill--neutral">Сокет: ${escapeHtml(compatInfo.socketLabel)}</span>`);
+            }
+            if (compatInfo.ramLabel) {
+                badges.push(`<span class="compat-pill compat-pill--neutral">${escapeHtml(compatInfo.ramLabel)}</span>`);
+            }
+            if (compatInfo.formFactorLabel) {
+                badges.push(`<span class="compat-pill compat-pill--neutral">${escapeHtml(compatInfo.formFactorLabel)}</span>`);
+            }
+
+            const barWidth = Math.min(100, Math.max(8, compatInfo.loadPct));
+            const statusCls = compatInfo.psuStatus === 'danger'
+                ? 'is-danger'
+                : (compatInfo.psuStatus === 'warn' ? 'is-warn' : '');
+
+            let warningHtml = '';
+            if (compatInfo.psuStatus === 'danger') {
+                warningHtml = `
+                    <div class="psu-warning-box psu-warning-box--danger">
+                        ✕ Навантаження (${compatInfo.loadPct}%) перевищує безпечний запас БЖ! Замініть блок живлення на потужніший (від ${compatInfo.recommendedPsuWatts} Вт).
+                    </div>
+                `;
+            } else if (compatInfo.psuStatus === 'warn') {
+                warningHtml = `
+                    <div class="psu-warning-box psu-warning-box--warn">
+                        ⚠ Навантаження (${compatInfo.loadPct}%) перевищує рекомендований запас БЖ (70%, безпечний ліміт — ${compatInfo.safeLimitWatts} Вт).
+                    </div>
+                `;
+            }
+
+            const meterValueText = compatInfo.psuWatts > 0
+                ? `${compatInfo.totalConsumption} / ${compatInfo.psuWatts} Вт (${compatInfo.loadPct}%)`
+                : `~${compatInfo.totalConsumption} Вт`;
+
+            return `
+                <div class="build-card__compat-psu">
+                    <div class="compat-badges-row">${badges.join('')}</div>
+                    <div class="psu-meter__head">
+                        <span>Споживання системи / БЖ</span>
+                        <span class="psu-meter__val ${statusCls}">${meterValueText}</span>
+                    </div>
+                    ${compatInfo.psuWatts > 0 ? `
+                        <div class="psu-meter__track">
+                            <div class="psu-meter__fill ${statusCls}" style="width: ${barWidth}%"></div>
+                        </div>
+                    ` : ''}
+                    ${warningHtml}
+                </div>
+            `;
+        }
+
         function renderResults(builds, budgetAmount, currency) {
             if (resultsTitle) {
                 const scenarioSuffix = SCENARIO_TITLES[state.lastScenario] ? ` · ${SCENARIO_TITLES[state.lastScenario]}` : '';
@@ -1630,9 +2022,11 @@
                 buildsGrid.innerHTML = builds.map((build, idx) => {
                     const meta = BUILD_META[idx] || BUILD_META[0];
                     const parts = normalizeParts(build);
+                    const compatInfo = evaluateBuildCompatAndPsu(parts);
                     const title = build.title || build.name || meta.defaultTitle;
                     const totalUah = Number(build.totalPriceUah ?? build.totalPrice ?? parts.reduce((acc, p) => acc + p.priceUah, 0));
                     const totalDisplay = currency === 'UAH' ? totalUah : fromUah(totalUah, currency);
+                    const componentIdsCsv = parts.map((p) => p.componentId).filter((id) => id !== null && id !== undefined).join(',');
 
                     const isWithinBudget = totalDisplay <= budgetAmount;
                     const budgetDiff = Math.abs(totalDisplay - budgetAmount);
@@ -1667,7 +2061,7 @@
                     `).join('');
 
                     return `
-                        <article class="build-card">
+                        <article class="build-card" data-component-ids="${escapeHtml(componentIdsCsv)}">
                             <div class="build-card__top">
                                 <span class="tag ${meta.tagClass}">${meta.tagText}</span>
                                 <div class="build-card__top-right">
@@ -1702,6 +2096,7 @@
                             </div>
                             <h3 class="build-card__title">${escapeHtml(title)}</h3>
                             <div class="parts-list">${partsHtml}</div>
+                            ${renderBuildCompatAndPsuHtml(compatInfo)}
                             <div class="build-card__footer">
                                 <div class="build-card__total-row">
                                     <span class="build-card__total-label">Разом</span>
@@ -1788,6 +2183,8 @@
             const parts = normalizeParts(build);
             const currentPart = parts[partIdx];
             if (!currentPart) return;
+
+            const baseCompatState = evaluateBuildCompatAndPsu(parts);
 
             if (replaceModalCategoryTag) {
                 replaceModalCategoryTag.className = `tag ${meta.tagClass}`;
@@ -1910,7 +2307,58 @@
                             const storeName = normalizeStoreDisplayName(alt.storeName ?? alt.store_name);
                             const inStock = alt.inStock !== undefined ? Boolean(alt.inStock) : (alt.in_stock !== undefined ? Boolean(alt.in_stock) : true);
                             const isCurrent = altId !== null && currentPart.componentId !== null && String(altId) === String(currentPart.componentId);
-                            const specInfo = [alt.socket, alt.ramType || alt.memoryType, alt.specs].filter(Boolean).join(' • ');
+
+                            // Аналіз сумісності (Сокет, DDR4/DDR5, Форм-фактор) та розрахунок зміни споживання / запасу БЖ
+                            const altSpecs = extractPartHardwareSpecs(alt, currentPart.rawCategory);
+                            const simulatedParts = parts.map((p, idx) => (idx === partIdx
+                                    ? {
+                                        ...p,
+                                        name: alt.name || p.name,
+                                        socket: altSpecs.socket,
+                                        ramType: altSpecs.ramType,
+                                        formFactor: altSpecs.formFactor,
+                                        wattage: altSpecs.wattage
+                                    }
+                                    : p
+                            ));
+                            const nextCompatState = evaluateBuildCompatAndPsu(simulatedParts);
+
+                            const compatTags = [];
+                            if (altSpecs.socket) {
+                                const socketOk = !baseCompatState.socketLabel || altSpecs.socket === baseCompatState.socketLabel;
+                                compatTags.push(`<span class="compat-pill ${socketOk ? 'compat-pill--ok' : 'compat-pill--danger'}">${socketOk ? '✓' : '✕'} Сокет: ${escapeHtml(altSpecs.socket)}</span>`);
+                            }
+                            if (altSpecs.ramType) {
+                                const ramOk = !baseCompatState.ramLabel || altSpecs.ramType === baseCompatState.ramLabel;
+                                compatTags.push(`<span class="compat-pill ${ramOk ? 'compat-pill--ok' : 'compat-pill--danger'}">${ramOk ? '✓' : '✕'} ${escapeHtml(altSpecs.ramType)}</span>`);
+                            }
+                            if (altSpecs.formFactor) {
+                                const ffOk = nextCompatState.issues.length === 0;
+                                compatTags.push(`<span class="compat-pill ${ffOk ? 'compat-pill--ok' : 'compat-pill--danger'}">${ffOk ? '✓' : '✕'} Форм-фактор: ${escapeHtml(altSpecs.formFactor)}</span>`);
+                            }
+
+                            const deltaWatts = nextCompatState.totalConsumption - baseCompatState.totalConsumption;
+                            const deltaSign = deltaWatts > 0 ? `+${deltaWatts}` : `${deltaWatts}`;
+                            let psuDeltaText = '';
+                            let psuDeltaClass = '';
+
+                            if (currentPart.rawCategory === 'PSU') {
+                                const reserve = nextCompatState.safeReserveWatts;
+                                psuDeltaText = `БЖ ${altSpecs.wattage} Вт • Навантаження: ${nextCompatState.loadPct}% • Безпечний запас (до 70%): ${reserve >= 0 ? `+${reserve} Вт` : `${reserve} Вт`}`;
+                                if (nextCompatState.psuStatus === 'danger') psuDeltaClass = 'is-danger';
+                                else if (nextCompatState.psuStatus === 'warn') psuDeltaClass = 'is-warn';
+                            } else if (nextCompatState.psuWatts > 0) {
+                                psuDeltaText = `Споживання: ${baseCompatState.totalConsumption} → ${nextCompatState.totalConsumption} Вт (${deltaSign} Вт) • БЖ: ${nextCompatState.loadPct}%`;
+                                if (nextCompatState.psuStatus === 'danger') {
+                                    psuDeltaText += ' ✕ Перевищено безпечний запас БЖ!';
+                                    psuDeltaClass = 'is-danger';
+                                } else if (nextCompatState.psuStatus === 'warn') {
+                                    psuDeltaText += ` ⚠ Перевищено ліміт 70% (${nextCompatState.safeReserveWatts} Вт)`;
+                                    psuDeltaClass = 'is-warn';
+                                } else {
+                                    psuDeltaText += ` (запас +${nextCompatState.safeReserveWatts} Вт)`;
+                                }
+                            }
 
                             const stockBadge = inStock
                                 ? '<span class="stock-pill stock-pill--in"><span class="stock-pill__dot" aria-hidden="true"></span>В наявності</span>'
@@ -1931,8 +2379,9 @@
                                         <div class="shop-item__badges">
                                             <span class="store-pill">${escapeHtml(storeName)}</span>
                                             ${stockBadge}
-                                            ${specInfo ? `<span class="store-pill">${escapeHtml(specInfo)}</span>` : ''}
+                                            ${compatTags.join('')}
                                         </div>
+                                        ${psuDeltaText ? `<div class="replace-psu-delta ${psuDeltaClass}">${escapeHtml(psuDeltaText)}</div>` : ''}
                                     </div>
                                     <div class="shop-item__right">
                                         <span class="shop-item__price">${formatMoney(altDisplayPrice, state.lastCurrency)}</span>
@@ -1998,6 +2447,8 @@
                 currency: 'UAH',
                 socket: selectedAlt.socket ?? oldPart.socket,
                 ramType: selectedAlt.ramType ?? selectedAlt.memoryType ?? oldPart.ramType,
+                formFactor: selectedAlt.formFactor ?? oldPart.formFactor,
+                wattage: selectedAlt.wattage ?? selectedAlt.tdp ?? selectedAlt.powerWattage ?? undefined,
                 brand: selectedAlt.brand ?? selectedAlt.manufacturer ?? oldPart.brand,
                 storeName: selectedAlt.storeName ?? selectedAlt.store_name ?? oldPart.storeName,
                 inStock: selectedAlt.inStock !== undefined ? selectedAlt.inStock : (selectedAlt.in_stock !== undefined ? selectedAlt.in_stock : true),
@@ -2225,9 +2676,9 @@
         }
 
         // Відкриття збереженої збірки з особистого кабінету у поточній вибраній валюті
-        window.onOpenSavedBuild = function (savedBuild) {
+        function openSavedBuildInConfigurator(savedBuild) {
             if (!savedBuild) return;
-            const totalUah = Number(savedBuild.currentTotalPriceUah ?? savedBuild.savedTotalPriceUah) || 0;
+            const totalUah = Number(savedBuild.totalPrice ?? savedBuild.currentTotalPriceUah ?? savedBuild.savedTotalPriceUah) || 0;
             const activeCurrency = state.currency || 'UAH';
 
             const mappedBuild = {
@@ -2238,7 +2689,7 @@
                     componentId: item.componentId ?? item.id,
                     category: item.category,
                     name: item.componentName || item.name,
-                    priceUah: item.currentPriceUah ?? item.savedPriceUah,
+                    priceUah: item.price ?? item.currentPriceUah ?? item.savedPriceUah ?? 0,
                     storeName: item.storeName,
                     inStock: item.inStock
                 }))
@@ -2259,6 +2710,13 @@
             }
             if (resultsSection) {
                 resultsSection.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        window.onOpenSavedBuild = openSavedBuildInConfigurator;
+        window.PCPickerRenderExternalBuilds = function (buildsList) {
+            if (Array.isArray(buildsList) && buildsList.length > 0) {
+                openSavedBuildInConfigurator(buildsList[0]);
             }
         };
     }

@@ -8,6 +8,8 @@
 
     const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     const STRONG_PASSWORD_REGEX = /^(?=.*[A-Za-zА-Яа-яІіЇїЄєҐґ])(?=.*\d).{8,}$/;
+    const NICKNAME_REGEX = /^[A-Za-zА-Яа-яІіЇїЄєҐґ0-9_]+$/;
+    const MAX_COMPARE_BUILDS = 3;
 
     const EYE_OPEN_SVG = `
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -31,7 +33,7 @@
         return `${BASE_URL}${normalized}`;
     }
 
-    function injectEditModalStyles() {
+    function injectProfileFeatureStyles() {
         if (document.getElementById('pcpEditModalDynamicStyles')) return;
         const style = document.createElement('style');
         style.id = 'pcpEditModalDynamicStyles';
@@ -190,6 +192,12 @@
                 background: #F1F5F9;
                 color: #3D5E06;
             }
+            .pcp-profile-dropdown__item--danger {
+                color: #F87171;
+            }
+            [data-theme="light"] .pcp-profile-dropdown__item--danger {
+                color: #DC2626;
+            }
             .pcp-profile-dropdown__item--danger:hover {
                 color: var(--pcp-red, #EF4444) !important;
             }
@@ -249,6 +257,526 @@
                 color: #3D5E06;
                 background: rgba(15, 23, 42, 0.06);
             }
+
+            /* === Модальне вікно «Налаштування профілю» === */
+            .pcp-settings-modal {
+                max-width: 460px !important;
+                max-height: 92vh !important;
+                overflow-y: auto !important;
+                padding: 24px !important;
+            }
+            .pcp-settings-banner {
+                display: flex;
+                align-items: flex-start;
+                gap: 10px;
+                padding: 12px 14px;
+                margin-bottom: 16px;
+                border-radius: 12px;
+                border: 1px solid rgba(34, 197, 94, 0.45);
+                background: rgba(34, 197, 94, 0.12);
+                color: #4ADE80;
+                font-size: 13px;
+                line-height: 18px;
+                font-weight: 600;
+            }
+            .pcp-settings-banner[hidden] {
+                display: none !important;
+            }
+            [data-theme="light"] .pcp-settings-banner {
+                border-color: #22C55E;
+                background: #DCFCE7;
+                color: #15803D;
+            }
+            .pcp-settings-section-title {
+                font-size: 14px;
+                font-weight: 700;
+                color: var(--ink, #EEF1F5);
+                margin-bottom: 10px;
+            }
+            .pcp-settings-divider {
+                height: 1px;
+                margin: 18px 0;
+                background: var(--line, #2C323C);
+            }
+            .pcp-settings-hint {
+                margin-top: 5px;
+                font-size: 12px;
+                line-height: 16px;
+                color: var(--ink-muted, #9AA3AF);
+            }
+            .pcp-settings-error {
+                margin-top: 5px;
+                font-size: 12px;
+                line-height: 16px;
+                font-weight: 600;
+                color: #EF4444;
+            }
+            .pcp-settings-error[hidden] {
+                display: none !important;
+            }
+            .pcp-settings-input-wrap {
+                position: relative;
+                display: flex;
+                align-items: center;
+                width: 100%;
+            }
+            .pcp-settings-input-wrap input {
+                width: 100% !important;
+                height: 44px;
+                padding: 0 38px 0 14px;
+                border-radius: 10px;
+                border: 1px solid var(--line, #2C323C);
+                background: var(--surface-raised, #20252E);
+                color: var(--ink, #EEF1F5);
+                font-size: 14px;
+                outline: none;
+                transition: border-color 0.2s;
+            }
+            .pcp-settings-input-wrap input:focus {
+                border-color: var(--accent, #B6F24A);
+            }
+            .pcp-settings-input-wrap input.is-invalid {
+                border-color: #EF4444 !important;
+            }
+            .pcp-settings-input-wrap input.is-valid {
+                border-color: #22C55E !important;
+            }
+            .pcp-settings-input-check {
+                position: absolute;
+                right: 12px;
+                color: #22C55E;
+                font-weight: 700;
+                font-size: 14px;
+                pointer-events: none;
+            }
+            .pcp-settings-input-check[hidden] {
+                display: none !important;
+            }
+            .pcp-password-wrap.has-valid-check input {
+                padding-right: 64px !important;
+            }
+            .pcp-password-wrap .pcp-settings-input-check {
+                right: 40px;
+            }
+            .pcp-strength-bars {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 6px;
+                margin-top: 8px;
+            }
+            .pcp-strength-seg {
+                height: 3px;
+                border-radius: 999px;
+                background: var(--line, #2C323C);
+                transition: background-color 0.2s;
+            }
+            .pcp-strength-seg.is-weak { background: #EF4444; }
+            .pcp-strength-seg.is-medium { background: #F59E0B; }
+            .pcp-strength-seg.is-good { background: #22C55E; }
+            .pcp-strength-label {
+                margin-top: 5px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            .pcp-strength-label[hidden] {
+                display: none !important;
+            }
+            .pcp-strength-label.is-weak { color: #EF4444; }
+            .pcp-strength-label.is-medium { color: #F59E0B; }
+            .pcp-strength-label.is-good { color: #22C55E; }
+            [data-theme="light"] .pcp-strength-label.is-good { color: #15803D; }
+
+            .pcp-settings-footer {
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 10px;
+                margin-top: 22px;
+            }
+            .pcp-settings-cancel-btn {
+                height: 42px;
+                padding: 0 18px;
+                border-radius: 10px;
+                border: 1px solid var(--line-strong, #4A5260);
+                background: var(--surface-raised, #20252E);
+                color: var(--ink, #EEF1F5);
+                font-size: 14px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: border-color 0.15s;
+            }
+            .pcp-settings-cancel-btn:hover {
+                border-color: var(--ink, #EEF1F5);
+            }
+            .pcp-settings-save-btn {
+                height: 42px;
+                padding: 0 20px;
+                border: none;
+                border-radius: 10px;
+                background: var(--accent, #B6F24A);
+                color: #0E1116;
+                font-size: 14px;
+                font-weight: 700;
+                cursor: pointer;
+                transition: background-color 0.15s, opacity 0.15s;
+            }
+            .pcp-settings-save-btn:hover:not(:disabled) {
+                background: var(--accent-hover, #C6F76A);
+            }
+            .pcp-settings-save-btn:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+
+            /* === Вибір і порівняння 2-3 збірок у «Мої збірки» === */
+            .saved-build-card {
+                position: relative;
+                transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            }
+            .saved-build-card.is-selected-for-compare {
+                border-color: #B6F24A !important;
+                box-shadow: 0 0 0 1px #B6F24A;
+            }
+            [data-theme="light"] .saved-build-card.is-selected-for-compare {
+                border-color: #65A30D !important;
+                box-shadow: 0 0 0 1px #65A30D;
+            }
+            .saved-card-compare-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 10px;
+            }
+            .saved-compare-check {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                padding: 4px 10px;
+                border-radius: 999px;
+                border: 1px solid var(--line-strong, #4A5260);
+                background: var(--surface-raised, #20252E);
+                color: var(--ink-muted, #9AA3AF);
+                font-family: inherit;
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+                user-select: none;
+                transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+            }
+            .saved-compare-check:hover {
+                border-color: #B6F24A;
+                color: var(--ink, #EEF1F5);
+            }
+            .saved-compare-check.is-checked {
+                border-color: #B6F24A;
+                background: rgba(182, 242, 74, 0.16);
+                color: #B6F24A;
+            }
+            [data-theme="light"] .saved-compare-check.is-checked {
+                border-color: #65A30D;
+                background: rgba(101, 163, 13, 0.14);
+                color: #3F6212;
+            }
+            .saved-compare-check__box {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 15px;
+                height: 15px;
+                border-radius: 4px;
+                border: 1.5px solid currentColor;
+                font-size: 10px;
+                font-weight: 800;
+                line-height: 1;
+            }
+            .saved-compare-check.is-checked .saved-compare-check__box {
+                background: #B6F24A;
+                border-color: #B6F24A;
+                color: #0E1116;
+            }
+            [data-theme="light"] .saved-compare-check.is-checked .saved-compare-check__box {
+                background: #65A30D;
+                border-color: #65A30D;
+                color: #FFFFFF;
+            }
+            .pcp-compare-hint-bar {
+                margin-top: 18px;
+                padding: 12px 16px;
+                border-radius: 12px;
+                border: 1px solid var(--line, #2C323C);
+                background: var(--surface, #171B22);
+                color: var(--ink-muted, #9AA3AF);
+                font-size: 13px;
+                line-height: 18px;
+            }
+            .pcp-compare-hint-bar[hidden] {
+                display: none !important;
+            }
+            .pcp-compare-floating-bar {
+                position: sticky;
+                bottom: 16px;
+                z-index: 40;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 14px;
+                margin-top: 20px;
+                padding: 12px 18px;
+                border-radius: 16px;
+                border: 1px solid var(--line-strong, #4A5260);
+                background: var(--surface, #171B22);
+                box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+            }
+            .pcp-compare-floating-bar[hidden] {
+                display: none !important;
+            }
+            [data-theme="light"] .pcp-compare-floating-bar {
+                background: #0F172A;
+                border-color: #1E293B;
+                color: #F8FAFC;
+                box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+            }
+            .pcp-compare-floating-bar__left {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                font-size: 14px;
+                font-weight: 700;
+                color: #F2F4F8;
+            }
+            .pcp-compare-clear-btn {
+                border: none;
+                background: transparent;
+                color: #9AA3AF;
+                font-family: inherit;
+                font-size: 12px;
+                font-weight: 600;
+                text-decoration: underline;
+                cursor: pointer;
+            }
+            .pcp-compare-clear-btn:hover {
+                color: #FFFFFF;
+            }
+            .pcp-compare-go-btn {
+                height: 40px;
+                padding: 0 18px;
+                border: none;
+                border-radius: 10px;
+                background: #B6F24A;
+                color: #0E1116;
+                font-family: inherit;
+                font-size: 14px;
+                font-weight: 700;
+                white-space: nowrap;
+                cursor: pointer;
+                transition: opacity 0.15s, background-color 0.15s;
+            }
+            .pcp-compare-go-btn:hover:not(:disabled) {
+                background: #C6F76A;
+            }
+            .pcp-compare-go-btn:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+
+            /* === Таблиця порівняння 2-3 збірок === */
+            .pcp-saved-compare-view {
+                margin-top: 8px;
+            }
+            .pcp-saved-compare-view[hidden] {
+                display: none !important;
+            }
+            .pcp-saved-compare-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 12px;
+                margin-bottom: 16px;
+            }
+            .pcp-saved-compare-back {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 8px 14px;
+                border-radius: 10px;
+                border: 1px solid var(--line, #2C323C);
+                background: var(--surface, #171B22);
+                color: var(--accent, #B6F24A);
+                font-family: inherit;
+                font-size: 13px;
+                font-weight: 700;
+                cursor: pointer;
+                transition: border-color 0.15s;
+            }
+            [data-theme="light"] .pcp-saved-compare-back {
+                color: #3D5E06;
+            }
+            .pcp-saved-compare-back:hover {
+                border-color: var(--accent, #B6F24A);
+            }
+            .pcp-saved-compare-title {
+                font-size: 20px;
+                font-weight: 800;
+                color: var(--ink, #EEF1F5);
+            }
+            .pcp-saved-compare-scroll {
+                width: 100%;
+                overflow-x: auto;
+                border-radius: 16px;
+                border: 1px solid var(--line, #2C323C);
+                background: var(--surface, #171B22);
+                -webkit-overflow-scrolling: touch;
+            }
+            .pcp-saved-cmp-table {
+                width: 100%;
+                min-width: 640px;
+                border-collapse: collapse;
+            }
+            .pcp-saved-cmp-table th,
+            .pcp-saved-cmp-table td {
+                padding: 14px 18px;
+                text-align: left;
+                border-bottom: 1px solid var(--line, #2C323C);
+                font-size: 13px;
+                line-height: 20px;
+                vertical-align: middle;
+            }
+            .pcp-saved-cmp-table tr:last-child td {
+                border-bottom: none;
+            }
+            .pcp-saved-cmp-table thead th {
+                background: var(--surface-raised, #20252E);
+                vertical-align: top;
+            }
+            .pcp-saved-cmp-table th:first-child,
+            .pcp-saved-cmp-table td:first-child {
+                position: sticky;
+                left: 0;
+                z-index: 2;
+                width: 176px;
+                min-width: 146px;
+                background: var(--surface, #171B22);
+                color: var(--ink-muted, #9AA3AF);
+                font-weight: 600;
+            }
+            .pcp-saved-cmp-table thead th:first-child {
+                background: var(--surface-raised, #20252E);
+            }
+            .pcp-saved-cmp-col-title {
+                margin-top: 8px;
+                font-size: 15px;
+                line-height: 20px;
+                font-weight: 700;
+                color: var(--ink, #EEF1F5);
+            }
+            .pcp-saved-cmp-col-date {
+                margin-top: 3px;
+                font-size: 11px;
+                color: var(--ink-muted, #9AA3AF);
+            }
+            .pcp-saved-cmp-price {
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 16px;
+                font-weight: 700;
+                color: var(--ink, #EEF1F5);
+            }
+            .pcp-saved-cmp-price.is-best {
+                color: #B6F24A;
+            }
+            [data-theme="light"] .pcp-saved-cmp-price.is-best {
+                color: #3D5E06;
+            }
+            .pcp-saved-cmp-delta {
+                display: inline-block;
+                margin-top: 4px;
+                padding: 2px 8px;
+                border-radius: 999px;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .pcp-saved-cmp-delta--best {
+                background: rgba(182, 242, 74, 0.16);
+                color: #B6F24A;
+            }
+            [data-theme="light"] .pcp-saved-cmp-delta--best {
+                background: rgba(101, 163, 13, 0.16);
+                color: #3D5E06;
+            }
+            .pcp-saved-cmp-delta--diff {
+                background: rgba(245, 158, 11, 0.14);
+                color: #F59E0B;
+            }
+            [data-theme="light"] .pcp-saved-cmp-delta--diff {
+                color: #B45309;
+            }
+            .pcp-saved-cmp-part {
+                color: var(--ink, #EEF1F5);
+                font-weight: 600;
+            }
+            .pcp-saved-cmp-part.is-diff {
+                color: #B6F24A;
+            }
+            [data-theme="light"] .pcp-saved-cmp-part.is-diff {
+                color: #3D5E06;
+            }
+            .pcp-saved-cmp-part-price {
+                display: block;
+                margin-top: 2px;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11px;
+                color: var(--ink-muted, #9AA3AF);
+            }
+            .pcp-saved-cmp-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 3px 9px;
+                border-radius: 999px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .pcp-saved-cmp-pill--ok {
+                background: rgba(34, 197, 94, 0.14);
+                color: #22C55E;
+            }
+            [data-theme="light"] .pcp-saved-cmp-pill--ok {
+                color: #15803D;
+            }
+            .pcp-saved-cmp-pill--warn {
+                background: rgba(245, 158, 11, 0.16);
+                color: #F59E0B;
+            }
+            [data-theme="light"] .pcp-saved-cmp-pill--warn {
+                color: #B45309;
+            }
+            .pcp-saved-cmp-pill--danger {
+                background: rgba(239, 68, 68, 0.16);
+                color: #EF4444;
+            }
+            [data-theme="light"] .pcp-saved-cmp-pill--danger {
+                color: #B91C1C;
+            }
+            .pcp-saved-cmp-open-btn {
+                width: 100%;
+                height: 38px;
+                border-radius: 10px;
+                border: 1px solid var(--line-strong, #4A5260);
+                background: var(--surface-raised, #20252E);
+                color: var(--ink, #EEF1F5);
+                font-family: inherit;
+                font-size: 13px;
+                font-weight: 700;
+                cursor: pointer;
+                transition: border-color 0.15s, background-color 0.15s;
+            }
+            .pcp-saved-cmp-open-btn:hover {
+                border-color: #B6F24A;
+            }
+
             .saved-card-actions.saved-card-actions--three {
                 display: grid !important;
                 grid-template-columns: 1fr 1fr !important;
@@ -338,6 +866,16 @@
                 font-size: 16px;
                 color: var(--pcp-accent, #B6F02B);
             }
+            @media (max-width: 640px) {
+                .pcp-saved-cmp-table {
+                    min-width: 500px;
+                }
+                .pcp-saved-cmp-table th,
+                .pcp-saved-cmp-table td {
+                    padding: 11px 12px;
+                    font-size: 12px;
+                }
+            }
         `;
         document.head.appendChild(style);
     }
@@ -348,6 +886,8 @@
         authMode: 'login',
         authRequestSeq: 0,
         savedBuilds: [],
+        selectedCompareIds: new Set(),
+        isCompareViewOpen: false,
         availableComponents: null,
         activeFilter: 'ALL',
         pendingSavePayload: null,
@@ -364,11 +904,19 @@
         UNIVERSAL: 'Універсальний'
     };
 
+    const SCENARIO_TAG_CLASS = {
+        GAMING: 'tag--power',
+        WORK: 'tag--tech',
+        OFFICE: 'tag--value',
+        UNIVERSAL: 'tag--value'
+    };
+
     const CATEGORY_LABELS = {
         CPU: 'Процесор',
         GPU: 'Відеокарта',
         RAM: "Пам'ять",
         STORAGE: 'Накопичувач',
+        SSD: 'Накопичувач',
         MOTHERBOARD: 'Мат. плата',
         PSU: 'Блок живлення',
         CASE: 'Корпус'
@@ -395,7 +943,7 @@
     }
 
     function getBuildId(build) {
-        return build?.buildId ?? build?.id ?? '';
+        return String(build?.buildId ?? build?.id ?? '');
     }
 
     function getItemName(item) {
@@ -428,12 +976,10 @@
         return el;
     }
 
-    function setupPasswordVisibilityToggle() {
-        const passwordInput = document.getElementById('authPasswordInput');
-        if (!passwordInput || document.getElementById('togglePasswordVisibilityBtn')) return;
-
+    function attachPasswordToggleToInput(passwordInput, btnId) {
+        if (!passwordInput) return;
         const parent = passwordInput.parentElement;
-        if (!parent) return;
+        if (!parent || parent.classList.contains('pcp-password-wrap')) return;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'pcp-password-wrap';
@@ -442,7 +988,7 @@
 
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
-        toggleBtn.id = 'togglePasswordVisibilityBtn';
+        if (btnId) toggleBtn.id = btnId;
         toggleBtn.className = 'pcp-password-toggle';
         toggleBtn.setAttribute('aria-label', 'Показати пароль');
         toggleBtn.setAttribute('aria-pressed', 'false');
@@ -461,6 +1007,12 @@
         });
 
         wrapper.appendChild(toggleBtn);
+    }
+
+    function setupPasswordVisibilityToggle() {
+        const passwordInput = document.getElementById('authPasswordInput');
+        if (!passwordInput || document.getElementById('togglePasswordVisibilityBtn')) return;
+        attachPasswordToggleToInput(passwordInput, 'togglePasswordVisibilityBtn');
     }
 
     function resetPasswordVisibility() {
@@ -526,7 +1078,9 @@
                 || (text && text.trim().length > 0 && text.trim().length < 240 ? text.trim() : null)
                 || `Помилка сервера (${response.status})`;
 
-            throw new Error(errorMessage);
+            const err = new Error(errorMessage);
+            err.status = response.status;
+            throw err;
         }
 
         return data !== null ? data : { rawText: text ? text.trim() : '' };
@@ -537,8 +1091,8 @@
         state.token = cleanToken;
         const displayName = getUserDisplayName(userObj, fallbackName);
         state.user = {
-            id: userObj?.id || null,
-            email: userObj?.email || '',
+            id: userObj?.id ?? state.user?.id ?? null,
+            email: userObj?.email || state.user?.email || '',
             name: displayName
         };
         localStorage.setItem(TOKEN_KEY, cleanToken);
@@ -550,6 +1104,8 @@
         state.token = null;
         state.user = null;
         state.savedBuilds = [];
+        state.selectedCompareIds.clear();
+        state.isCompareViewOpen = false;
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);
         renderHeaderProfile();
@@ -626,6 +1182,13 @@
                         <span>Мої збірки</span>
                         <span class="pcp-profile-dropdown__badge">${buildsCount}</span>
                     </button>
+                    <button type="button" class="pcp-profile-dropdown__item" id="menuProfileSettingsBtn" role="menuitem">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span>Налаштування</span>
+                    </button>
                     <button type="button" class="pcp-profile-dropdown__item pcp-profile-dropdown__item--danger" id="menuLogoutBtn" role="menuitem">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -637,6 +1200,425 @@
                 </div>
             </div>
         `;
+    }
+
+    /* === Модальне вікно «Налаштування профілю» (зміна ніка та пароля) === */
+    function evaluatePasswordStrength(pwd) {
+        if (!pwd) return { level: 0, label: '', cls: '' };
+        let score = 0;
+        if (pwd.length >= 8) score++;
+        if (/\d/.test(pwd)) score++;
+        if (/[A-Za-zА-Яа-яІіЇїЄєҐґ]/.test(pwd)) score++;
+        if (pwd.length >= 11 && (/[^A-Za-zА-Яа-яІіЇїЄєҐґ0-9]/.test(pwd) || (/[a-zа-яіїєґ]/.test(pwd) && /[A-ZА-ЯІЇЄҐ]/.test(pwd)))) {
+            score++;
+        }
+
+        if (pwd.length < 8 || score <= 1) {
+            return { level: 1, label: 'Надійність: слабка', cls: 'is-weak' };
+        }
+        if (score === 2) {
+            return { level: 2, label: 'Надійність: середня', cls: 'is-medium' };
+        }
+        if (score === 3) {
+            return { level: 3, label: 'Надійність: добра', cls: 'is-good' };
+        }
+        return { level: 4, label: 'Надійність: відмінна', cls: 'is-good' };
+    }
+
+    function ensureProfileSettingsModal() {
+        injectProfileFeatureStyles();
+        let backdrop = document.getElementById('profileSettingsModal');
+        if (backdrop) return backdrop;
+
+        backdrop = document.createElement('div');
+        backdrop.id = 'profileSettingsModal';
+        backdrop.className = 'pcp-modal-backdrop';
+        backdrop.hidden = true;
+        backdrop.innerHTML = `
+            <div class="pcp-auth-modal pcp-settings-modal" role="dialog" aria-modal="true" aria-labelledby="profileSettingsTitle">
+                <button type="button" class="pcp-modal-close" id="closeProfileSettingsBtn" aria-label="Закрити">✕</button>
+
+                <h2 id="profileSettingsTitle" class="auth-modal-title">Налаштування профілю</h2>
+                <p id="profileSettingsEmail" class="auth-modal-subtitle"></p>
+
+                <div id="profileSettingsBanner" class="pcp-settings-banner" hidden>
+                    <span>✓</span>
+                    <span id="profileSettingsBannerText">Зміни збережено.</span>
+                </div>
+
+                <form id="profileSettingsForm" class="auth-form" novalidate>
+                    <div>
+                        <div class="pcp-settings-section-title">Нік</div>
+                        <div class="auth-field">
+                            <label for="settingsNickInput">НОВИЙ НІК</label>
+                            <div class="pcp-settings-input-wrap">
+                                <input type="text" id="settingsNickInput" maxlength="50" autocomplete="nickname">
+                                <span id="settingsNickCheck" class="pcp-settings-input-check" hidden>✓</span>
+                            </div>
+                            <div class="pcp-settings-hint">Від 2 до 50 символів: літери, цифри, «_»</div>
+                            <div id="settingsNickError" class="pcp-settings-error" hidden></div>
+                        </div>
+                    </div>
+
+                    <div class="pcp-settings-divider"></div>
+
+                    <div>
+                        <div class="pcp-settings-section-title">Пароль</div>
+
+                        <div class="auth-field">
+                            <label for="settingsCurrentPwdInput">ПОТОЧНИЙ ПАРОЛЬ</label>
+                            <div class="pcp-settings-input-wrap">
+                                <input type="password" id="settingsCurrentPwdInput" placeholder="••••••••" autocomplete="current-password">
+                            </div>
+                            <div id="settingsCurrentPwdError" class="pcp-settings-error" hidden></div>
+                        </div>
+
+                        <div class="auth-field" style="margin-top: 12px;">
+                            <label for="settingsNewPwdInput">НОВИЙ ПАРОЛЬ</label>
+                            <div class="pcp-settings-input-wrap">
+                                <input type="password" id="settingsNewPwdInput" placeholder="••••••••" autocomplete="new-password">
+                            </div>
+                            <div class="pcp-settings-hint">Мінімум 8 символів, хоча б одна цифра</div>
+                            <div class="pcp-strength-bars" id="settingsStrengthBars">
+                                <span class="pcp-strength-seg"></span>
+                                <span class="pcp-strength-seg"></span>
+                                <span class="pcp-strength-seg"></span>
+                                <span class="pcp-strength-seg"></span>
+                            </div>
+                            <div id="settingsStrengthLabel" class="pcp-strength-label" hidden></div>
+                            <div id="settingsNewPwdError" class="pcp-settings-error" hidden></div>
+                        </div>
+
+                        <div class="auth-field" style="margin-top: 12px;">
+                            <label for="settingsConfirmPwdInput">ПОВТОРИ НОВИЙ ПАРОЛЬ</label>
+                            <div class="pcp-settings-input-wrap">
+                                <input type="password" id="settingsConfirmPwdInput" placeholder="••••••••" autocomplete="new-password">
+                                <span id="settingsConfirmPwdCheck" class="pcp-settings-input-check" hidden>✓</span>
+                            </div>
+                            <div id="settingsConfirmPwdError" class="pcp-settings-error" hidden></div>
+                        </div>
+                    </div>
+
+                    <div class="pcp-settings-footer">
+                        <button type="button" id="cancelProfileSettingsBtn" class="pcp-settings-cancel-btn">Скасувати</button>
+                        <button type="submit" id="saveProfileSettingsBtn" class="pcp-settings-save-btn">Зберегти зміни</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(backdrop);
+
+        attachPasswordToggleToInput(document.getElementById('settingsCurrentPwdInput'));
+        attachPasswordToggleToInput(document.getElementById('settingsNewPwdInput'));
+        attachPasswordToggleToInput(document.getElementById('settingsConfirmPwdInput'));
+
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) closeProfileSettingsModal();
+        });
+        document.getElementById('closeProfileSettingsBtn')?.addEventListener('click', closeProfileSettingsModal);
+        document.getElementById('cancelProfileSettingsBtn')?.addEventListener('click', closeProfileSettingsModal);
+
+        const nickInput = document.getElementById('settingsNickInput');
+        const currentPwdInput = document.getElementById('settingsCurrentPwdInput');
+        const newPwdInput = document.getElementById('settingsNewPwdInput');
+        const confirmPwdInput = document.getElementById('settingsConfirmPwdInput');
+
+        nickInput?.addEventListener('input', () => {
+            nickInput.classList.remove('is-invalid', 'is-valid');
+            document.getElementById('settingsNickCheck').hidden = true;
+            document.getElementById('settingsNickError').hidden = true;
+            document.getElementById('profileSettingsBanner').hidden = true;
+        });
+
+        currentPwdInput?.addEventListener('input', () => {
+            currentPwdInput.classList.remove('is-invalid');
+            document.getElementById('settingsCurrentPwdError').hidden = true;
+            document.getElementById('profileSettingsBanner').hidden = true;
+        });
+
+        function updatePasswordFieldsUI() {
+            const newVal = newPwdInput.value;
+            const confirmVal = confirmPwdInput.value;
+
+            newPwdInput.classList.remove('is-invalid');
+            document.getElementById('settingsNewPwdError').hidden = true;
+            document.getElementById('profileSettingsBanner').hidden = true;
+
+            const strength = evaluatePasswordStrength(newVal);
+            const bars = document.querySelectorAll('#settingsStrengthBars .pcp-strength-seg');
+            const labelEl = document.getElementById('settingsStrengthLabel');
+
+            bars.forEach((seg, index) => {
+                seg.classList.remove('is-weak', 'is-medium', 'is-good');
+                if (strength.level > 0 && index < strength.level) {
+                    seg.classList.add(strength.cls);
+                }
+            });
+
+            if (strength.level > 0) {
+                labelEl.textContent = strength.label;
+                labelEl.className = `pcp-strength-label ${strength.cls}`;
+                labelEl.hidden = false;
+            } else {
+                labelEl.hidden = true;
+            }
+
+            const confirmWrap = confirmPwdInput.closest('.pcp-password-wrap');
+            const confirmCheck = document.getElementById('settingsConfirmPwdCheck');
+            const confirmErr = document.getElementById('settingsConfirmPwdError');
+
+            confirmPwdInput.classList.remove('is-invalid', 'is-valid');
+            confirmErr.hidden = true;
+
+            if (confirmVal && newVal && confirmVal === newVal && STRONG_PASSWORD_REGEX.test(newVal)) {
+                confirmPwdInput.classList.add('is-valid');
+                confirmCheck.hidden = false;
+                confirmWrap?.classList.add('has-valid-check');
+            } else {
+                confirmCheck.hidden = true;
+                confirmWrap?.classList.remove('has-valid-check');
+            }
+        }
+
+        newPwdInput?.addEventListener('input', updatePasswordFieldsUI);
+        confirmPwdInput?.addEventListener('input', updatePasswordFieldsUI);
+        document.getElementById('profileSettingsForm')?.addEventListener('submit', handleProfileSettingsSubmit);
+
+        return backdrop;
+    }
+
+    function openProfileSettingsModal() {
+        if (!state.token || !state.user) return;
+        const modal = ensureProfileSettingsModal();
+
+        const emailEl = document.getElementById('profileSettingsEmail');
+        const bannerEl = document.getElementById('profileSettingsBanner');
+        const nickInput = document.getElementById('settingsNickInput');
+        const nickCheck = document.getElementById('settingsNickCheck');
+        const nickErr = document.getElementById('settingsNickError');
+        const currentPwd = document.getElementById('settingsCurrentPwdInput');
+        const newPwd = document.getElementById('settingsNewPwdInput');
+        const confirmPwd = document.getElementById('settingsConfirmPwdInput');
+        const cancelBtn = document.getElementById('cancelProfileSettingsBtn');
+
+        emailEl.textContent = state.user.email || '';
+        bannerEl.hidden = true;
+
+        nickInput.value = getUserDisplayName(state.user);
+        nickInput.classList.remove('is-invalid', 'is-valid');
+        nickCheck.hidden = true;
+        nickErr.hidden = true;
+
+        [currentPwd, newPwd, confirmPwd].forEach((inp) => {
+            if (!inp) return;
+            inp.value = '';
+            inp.type = 'password';
+            inp.classList.remove('is-invalid', 'is-valid');
+            const wrap = inp.closest('.pcp-password-wrap');
+            wrap?.classList.remove('has-valid-check');
+            const toggle = wrap?.querySelector('.pcp-password-toggle');
+            if (toggle) {
+                toggle.innerHTML = EYE_OPEN_SVG;
+                toggle.setAttribute('aria-pressed', 'false');
+            }
+        });
+
+        document.getElementById('settingsCurrentPwdError').hidden = true;
+        document.getElementById('settingsNewPwdError').hidden = true;
+        document.getElementById('settingsConfirmPwdError').hidden = true;
+        document.getElementById('settingsConfirmPwdCheck').hidden = true;
+        document.getElementById('settingsStrengthLabel').hidden = true;
+        document.querySelectorAll('#settingsStrengthBars .pcp-strength-seg').forEach((s) => {
+            s.classList.remove('is-weak', 'is-medium', 'is-good');
+        });
+
+        if (cancelBtn) cancelBtn.textContent = 'Скасувати';
+
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        nickInput.focus();
+    }
+
+    function closeProfileSettingsModal() {
+        const modal = document.getElementById('profileSettingsModal');
+        if (modal) modal.hidden = true;
+        document.body.style.overflow = '';
+    }
+
+    async function handleProfileSettingsSubmit(event) {
+        event.preventDefault();
+        if (!state.token || !state.user) return;
+
+        const nickInput = document.getElementById('settingsNickInput');
+        const nickCheck = document.getElementById('settingsNickCheck');
+        const nickErr = document.getElementById('settingsNickError');
+
+        const currentPwdInput = document.getElementById('settingsCurrentPwdInput');
+        const currentPwdErr = document.getElementById('settingsCurrentPwdError');
+        const newPwdInput = document.getElementById('settingsNewPwdInput');
+        const newPwdErr = document.getElementById('settingsNewPwdError');
+        const confirmPwdInput = document.getElementById('settingsConfirmPwdInput');
+        const confirmPwdErr = document.getElementById('settingsConfirmPwdError');
+
+        const bannerEl = document.getElementById('profileSettingsBanner');
+        const bannerTextEl = document.getElementById('profileSettingsBannerText');
+        const saveBtn = document.getElementById('saveProfileSettingsBtn');
+        const cancelBtn = document.getElementById('cancelProfileSettingsBtn');
+
+        const currentName = getUserDisplayName(state.user);
+        const nextName = nickInput.value.trim();
+        const isNickChanged = nextName !== currentName;
+
+        const currentPwd = currentPwdInput.value;
+        const newPwd = newPwdInput.value;
+        const confirmPwd = confirmPwdInput.value;
+        const isPwdAttempted = Boolean(currentPwd || newPwd || confirmPwd);
+
+        bannerEl.hidden = true;
+        nickErr.hidden = true;
+        currentPwdErr.hidden = true;
+        newPwdErr.hidden = true;
+        confirmPwdErr.hidden = true;
+        nickInput.classList.remove('is-invalid');
+        currentPwdInput.classList.remove('is-invalid');
+        newPwdInput.classList.remove('is-invalid');
+        confirmPwdInput.classList.remove('is-invalid');
+
+        let hasClientError = false;
+
+        if (isNickChanged) {
+            if (nextName.length < 2 || nextName.length > 50) {
+                nickInput.classList.add('is-invalid');
+                nickErr.textContent = '✕ Ім\'я має містити від 2 до 50 символів';
+                nickErr.hidden = false;
+                hasClientError = true;
+            } else if (!NICKNAME_REGEX.test(nextName)) {
+                nickInput.classList.add('is-invalid');
+                nickErr.textContent = '✕ Дозволені лише літери, цифри та символ «_»';
+                nickErr.hidden = false;
+                hasClientError = true;
+            }
+        }
+
+        if (isPwdAttempted) {
+            if (!currentPwd) {
+                currentPwdInput.classList.add('is-invalid');
+                currentPwdErr.textContent = '✕ Введіть поточний пароль';
+                currentPwdErr.hidden = false;
+                hasClientError = true;
+            }
+            if (newPwd.length < 8) {
+                newPwdInput.classList.add('is-invalid');
+                newPwdErr.textContent = '✕ Мінімум 8 символів';
+                newPwdErr.hidden = false;
+                hasClientError = true;
+            } else if (!STRONG_PASSWORD_REGEX.test(newPwd)) {
+                newPwdInput.classList.add('is-invalid');
+                newPwdErr.textContent = '✕ Додайте хоча б 1 літеру та 1 цифру';
+                newPwdErr.hidden = false;
+                hasClientError = true;
+            }
+            if (newPwd !== confirmPwd) {
+                confirmPwdInput.classList.add('is-invalid');
+                confirmPwdErr.textContent = '✕ Паролі не збігаються';
+                confirmPwdErr.hidden = false;
+                hasClientError = true;
+            }
+        }
+
+        if (hasClientError) return;
+
+        if (!isNickChanged && !isPwdAttempted) {
+            showToast('Змін не виявлено.');
+            return;
+        }
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Збереження...';
+
+        let nickSaved = false;
+        let pwdSaved = false;
+
+        try {
+            if (isNickChanged) {
+                let updatedUser = null;
+                try {
+                    updatedUser = await apiFetch('/api/profile', {
+                        method: 'PATCH',
+                        body: JSON.stringify({ name: nextName })
+                    });
+                } catch (patchErr) {
+                    if (patchErr.status === 405 || patchErr.status === 404) {
+                        updatedUser = await apiFetch('/api/profile/name', {
+                            method: 'PUT',
+                            body: JSON.stringify({ name: nextName })
+                        });
+                    } else {
+                        throw patchErr;
+                    }
+                }
+
+                saveSession(
+                    state.token,
+                    updatedUser && !updatedUser.rawText ? updatedUser : { ...state.user, name: nextName },
+                    nextName
+                );
+                nickInput.classList.add('is-valid');
+                nickCheck.hidden = false;
+                nickSaved = true;
+            }
+
+            if (isPwdAttempted) {
+                await apiFetch('/api/profile/password', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        currentPassword: currentPwd,
+                        newPassword: newPwd
+                    })
+                });
+
+                currentPwdInput.value = '';
+                newPwdInput.value = '';
+                confirmPwdInput.value = '';
+                document.getElementById('settingsConfirmPwdCheck').hidden = true;
+                confirmPwdInput.classList.remove('is-valid');
+                confirmPwdInput.closest('.pcp-password-wrap')?.classList.remove('has-valid-check');
+                document.getElementById('settingsStrengthLabel').hidden = true;
+                document.querySelectorAll('#settingsStrengthBars .pcp-strength-seg').forEach((s) => {
+                    s.classList.remove('is-weak', 'is-medium', 'is-good');
+                });
+                pwdSaved = true;
+            }
+
+            if (nickSaved || pwdSaved) {
+                bannerTextEl.textContent = pwdSaved
+                    ? 'Зміни збережено. Новий пароль діє з наступного входу.'
+                    : 'Зміни ніка збережено.';
+                bannerEl.hidden = false;
+                if (cancelBtn) cancelBtn.textContent = 'Закрити';
+                showToast('Налаштування профілю оновлено.');
+            }
+        } catch (err) {
+            const msg = String(err.message || '');
+            if (isPwdAttempted && (err.status === 403 || /поточн|current|password|парол/i.test(msg))) {
+                currentPwdInput.classList.add('is-invalid');
+                currentPwdErr.textContent = err.status === 403
+                    ? '✕ Неправильний поточний пароль'
+                    : `✕ ${msg}`;
+                currentPwdErr.hidden = false;
+            } else if (isNickChanged && !nickSaved) {
+                nickInput.classList.add('is-invalid');
+                nickErr.textContent = `✕ ${msg || 'Не вдалося оновити нік'}`;
+                nickErr.hidden = false;
+            } else {
+                newPwdInput.classList.add('is-invalid');
+                newPwdErr.textContent = `✕ ${msg || 'Помилка збереження'}`;
+                newPwdErr.hidden = false;
+            }
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Зберегти зміни';
+        }
     }
 
     function syncAuthModeUI(mode) {
@@ -753,189 +1735,648 @@
             firstInvalidEl.focus();
             return false;
         }
-
         return true;
     }
 
     async function handleAuthSubmit(event) {
         event.preventDefault();
-        const nameInput = document.getElementById('authNameInput');
         const emailInput = document.getElementById('authEmailInput');
         const passwordInput = document.getElementById('authPasswordInput');
+        const nameInput = document.getElementById('authNameInput');
         const serverErr = document.getElementById('authServerError');
         const submitBtn = document.getElementById('authSubmitBtn');
-
-        if (!submitBtn || submitBtn.disabled) return;
 
         const email = emailInput.value.trim();
         const password = passwordInput.value;
         const name = nameInput.value.trim();
-        const isRegister = state.authMode === 'register';
 
+        const isRegister = state.authMode === 'register';
         serverErr.hidden = true;
 
         if (!validateAuthForm(email, password, isRegister)) {
             return;
         }
 
-        const requestId = ++state.authRequestSeq;
+        const reqSeq = ++state.authRequestSeq;
         submitBtn.disabled = true;
-
-        const wakeTimer = setTimeout(() => {
-            if (submitBtn && submitBtn.disabled && state.authRequestSeq === requestId) {
-                submitBtn.textContent = 'Сервер прокидається (до 30 с)...';
-            }
-        }, 3500);
+        submitBtn.textContent = isRegister ? 'Реєстрація...' : 'Вхід...';
 
         try {
             const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-            const body = isRegister ? { name, email, password } : { email, password };
+            const body = isRegister ? { email, password, name } : { email, password };
 
-            let data = await apiFetch(endpoint, {
+            const data = await apiFetch(endpoint, {
                 method: 'POST',
                 body: JSON.stringify(body)
             });
 
-            let token = data?.token || data?.accessToken || data?.jwt
-                || (data?.rawText && data.rawText.startsWith('eyJ') ? data.rawText : null);
+            if (reqSeq !== state.authRequestSeq) return;
 
-            if (isRegister && !token) {
-                data = await apiFetch('/api/auth/login', {
-                    method: 'POST',
-                    body: JSON.stringify({ email, password })
-                });
-                token = data?.token || data?.accessToken || data?.jwt
-                    || (data?.rawText && data.rawText.startsWith('eyJ') ? data.rawText : null);
-            }
-
-            if (!token) {
+            const token = data?.token || data?.accessToken || data?.jwt || data?.rawText;
+            if (!token || typeof token !== 'string' || token.split('.').length < 2) {
                 throw new Error('Сервер не повернув токен авторизації');
             }
 
-            saveSession(token, data?.user || { email, name }, name);
+            const userPayload = data?.user && typeof data.user === 'object' ? data.user : data;
+            saveSession(
+                token,
+                {
+                    id: userPayload?.id ?? null,
+                    email: userPayload?.email || email,
+                    name: userPayload?.name || (isRegister ? name : '')
+                },
+                isRegister ? name : ''
+            );
+
+            await fetchCurrentUser();
+            await fetchSavedBuilds();
+
             closeAuthModal();
-            await loadSavedBuilds();
+            showToast(isRegister ? 'Акаунт створено!' : 'Вітаємо з поверненням!');
 
             if (state.pendingSavePayload) {
                 const payload = state.pendingSavePayload;
                 const btn = state.pendingSaveButton;
                 state.pendingSavePayload = null;
                 state.pendingSaveButton = null;
-                await saveBuildToProfile(payload, btn);
+                await saveBuildFromMainCard(payload, btn);
             }
         } catch (err) {
-            if (state.authRequestSeq === requestId) {
-                serverErr.textContent = err.message;
-                serverErr.hidden = false;
-            }
+            if (reqSeq !== state.authRequestSeq) return;
+            serverErr.textContent = err.message;
+            serverErr.hidden = false;
         } finally {
-            clearTimeout(wakeTimer);
-            if (state.authRequestSeq === requestId) {
+            if (reqSeq === state.authRequestSeq) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = state.authMode === 'register' ? 'Створити акаунт' : 'Увійти';
+                submitBtn.textContent = isRegister ? 'Створити акаунт' : 'Увійти';
             }
         }
     }
 
-    async function saveBuildToProfile(buildPayload, buttonEl) {
+    async function fetchCurrentUser() {
+        if (!state.token) return;
+        try {
+            const me = await apiFetch('/api/auth/me');
+            if (me && !me.rawText) {
+                saveSession(state.token, me, state.user?.name);
+            }
+        } catch (err) {
+            console.warn('Не вдалося отримати профіль:', err.message);
+        }
+    }
+
+    async function fetchSavedBuilds() {
+        if (!state.token) return [];
+        try {
+            const list = await apiFetch('/api/builds');
+            state.savedBuilds = Array.isArray(list) ? list : [];
+
+            const validIds = new Set(state.savedBuilds.map((b) => getBuildId(b)));
+            for (const id of Array.from(state.selectedCompareIds)) {
+                if (!validIds.has(id)) state.selectedCompareIds.delete(id);
+            }
+            if (state.selectedCompareIds.size < 2) {
+                state.isCompareViewOpen = false;
+            }
+
+            renderHeaderProfile();
+            renderSavedBuildsGrid();
+            return state.savedBuilds;
+        } catch (err) {
+            console.warn('Помилка завантаження збірок:', err.message);
+            return [];
+        }
+    }
+
+    /* === Вибір та порівняння 2–3 збережених збірок === */
+    function ensureCompareElements() {
+        const view = document.getElementById('myBuildsView');
+        const grid = document.getElementById('savedBuildsGrid');
+        if (!view || !grid) return {};
+
+        let hintBar = document.getElementById('savedCompareHintBar');
+        if (!hintBar) {
+            hintBar = document.createElement('div');
+            hintBar.id = 'savedCompareHintBar';
+            hintBar.className = 'pcp-compare-hint-bar';
+            hintBar.textContent = 'Оберіть 2 або 3 збірки за допомогою прапорців на картках, щоб порівняти їх за ціною, запасом БЖ та комплектуючими.';
+            grid.insertAdjacentElement('afterend', hintBar);
+        }
+
+        let floatingBar = document.getElementById('savedCompareFloatingBar');
+        if (!floatingBar) {
+            floatingBar = document.createElement('div');
+            floatingBar.id = 'savedCompareFloatingBar';
+            floatingBar.className = 'pcp-compare-floating-bar';
+            floatingBar.hidden = true;
+            floatingBar.innerHTML = `
+                <div class="pcp-compare-floating-bar__left">
+                    <span id="savedCompareCountText">Обрано 0 з 3</span>
+                    <button type="button" id="savedCompareClearBtn" class="pcp-compare-clear-btn">Очистити</button>
+                </div>
+                <button type="button" id="savedCompareGoBtn" class="pcp-compare-go-btn" disabled>Порівняти →</button>
+            `;
+            hintBar.insertAdjacentElement('afterend', floatingBar);
+
+            document.getElementById('savedCompareClearBtn')?.addEventListener('click', () => {
+                state.selectedCompareIds.clear();
+                state.isCompareViewOpen = false;
+                renderSavedBuildsGrid();
+            });
+
+            document.getElementById('savedCompareGoBtn')?.addEventListener('click', () => {
+                if (state.selectedCompareIds.size < 2) {
+                    showToast('Оберіть принаймні 2 збірки для порівняння.');
+                    return;
+                }
+                state.isCompareViewOpen = true;
+                renderSavedBuildsGrid();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        }
+
+        let compareView = document.getElementById('savedBuildsCompareView');
+        if (!compareView) {
+            compareView = document.createElement('section');
+            compareView.id = 'savedBuildsCompareView';
+            compareView.className = 'pcp-saved-compare-view';
+            compareView.hidden = true;
+            floatingBar.insertAdjacentElement('afterend', compareView);
+
+            compareView.addEventListener('click', (e) => {
+                if (e.target.closest('#backFromSavedCompareBtn')) {
+                    state.isCompareViewOpen = false;
+                    renderSavedBuildsGrid();
+                    return;
+                }
+                const openBtn = e.target.closest('[data-compare-open-id]');
+                if (openBtn) {
+                    openSavedBuildInMain(openBtn.dataset.compareOpenId);
+                }
+            });
+        }
+
+        return { hintBar, floatingBar, compareView };
+    }
+
+    function updateCompareFloatingBar(totalFilteredCount) {
+        const { hintBar, floatingBar } = ensureCompareElements();
+        if (!hintBar || !floatingBar) return;
+
+        const selectedCount = state.selectedCompareIds.size;
+
+        if (state.isCompareViewOpen || totalFilteredCount < 2) {
+            hintBar.hidden = true;
+            floatingBar.hidden = true;
+            return;
+        }
+
+        if (selectedCount === 0) {
+            hintBar.hidden = false;
+            floatingBar.hidden = true;
+            return;
+        }
+
+        hintBar.hidden = true;
+        floatingBar.hidden = false;
+
+        const countText = document.getElementById('savedCompareCountText');
+        const goBtn = document.getElementById('savedCompareGoBtn');
+
+        if (countText) {
+            countText.textContent = selectedCount === 1
+                ? 'Обрано 1 з 3 (оберіть ще хоча б 1)'
+                : `Обрано ${selectedCount} з ${MAX_COMPARE_BUILDS}`;
+        }
+        if (goBtn) {
+            goBtn.disabled = selectedCount < 2;
+            goBtn.textContent = selectedCount >= 2
+                ? `Порівняти (${selectedCount}) →`
+                : 'Порівняти →';
+        }
+    }
+
+    function toggleBuildCompareSelection(buildId) {
+        const id = String(buildId);
+        if (state.selectedCompareIds.has(id)) {
+            state.selectedCompareIds.delete(id);
+            if (state.selectedCompareIds.size < 2) {
+                state.isCompareViewOpen = false;
+            }
+        } else {
+            if (state.selectedCompareIds.size >= MAX_COMPARE_BUILDS) {
+                showToast(`Можна обрати максимум ${MAX_COMPARE_BUILDS} збірки для порівняння.`);
+                return;
+            }
+            state.selectedCompareIds.add(id);
+        }
+        renderSavedBuildsGrid();
+    }
+
+    function analyzeBuildMetrics(build) {
+        const items = Array.isArray(build?.items) ? build.items : [];
+        const byCat = {};
+        let totalTdp = 50; // Базове споживання системи (плата, накопичувачі, вентилятори)
+        let psuWatts = 0;
+
+        items.forEach((item) => {
+            const rawCat = String(item.category || '').toUpperCase();
+            const cat = rawCat === 'SSD' ? 'STORAGE' : rawCat;
+            byCat[cat] = item;
+
+            const name = getItemName(item);
+            const explicitWatts = Number(item.wattage ?? item.tdp ?? item.powerWattage ?? 0);
+
+            if (cat === 'PSU') {
+                if (explicitWatts > 0) {
+                    psuWatts = explicitWatts;
+                } else {
+                    const m = name.match(/(\d{3,4})\s*(?:W|Вт|вт)/i);
+                    psuWatts = m ? Number(m[1]) : 600;
+                }
+            } else if (explicitWatts > 0) {
+                totalTdp += explicitWatts;
+            } else if (cat === 'CPU') {
+                totalTdp += /i9|Ryzen 9/i.test(name) ? 150 : (/i7|Ryzen 7/i.test(name) ? 105 : 65);
+            } else if (cat === 'GPU') {
+                totalTdp += /4090|5090/i.test(name) ? 450
+                    : (/4080|5080|7900/i.test(name) ? 320
+                        : (/4070|5070|7800|7700/i.test(name) ? 220
+                            : (/4060|3060|7600|6600/i.test(name) ? 140 : 120)));
+            }
+        });
+
+        const loadPct = psuWatts > 0 ? Math.round((totalTdp / psuWatts) * 100) : 0;
+        let psuStatus = 'ok';
+        let psuLabel = psuWatts > 0 ? `${totalTdp} / ${psuWatts} Вт (${loadPct}%)` : `~${totalTdp} Вт`;
+
+        if (psuWatts > 0 && loadPct > 85) {
+            psuStatus = 'danger';
+            psuLabel += ' • Перевантаження';
+        } else if (psuWatts > 0 && loadPct > 70) {
+            psuStatus = 'warn';
+            psuLabel += ' • Малий запас';
+        } else if (psuWatts > 0) {
+            psuLabel += ' • Оптимально';
+        }
+
+        return { byCat, totalTdp, psuWatts, loadPct, psuStatus, psuLabel };
+    }
+
+    function renderSavedBuildsCompareTable() {
+        const { compareView } = ensureCompareElements();
+        const grid = document.getElementById('savedBuildsGrid');
+        const emptyState = document.getElementById('savedBuildsEmpty');
+        const filterBar = document.getElementById('myBuildsFilterBar');
+        if (!compareView) return;
+
+        const selectedBuilds = state.savedBuilds.filter((b) =>
+            state.selectedCompareIds.has(getBuildId(b))
+        );
+
+        if (selectedBuilds.length < 2) {
+            state.isCompareViewOpen = false;
+            compareView.hidden = true;
+            if (filterBar) filterBar.hidden = false;
+            renderSavedBuildsGrid();
+            return;
+        }
+
+        if (grid) grid.hidden = true;
+        if (emptyState) emptyState.hidden = true;
+        if (filterBar) filterBar.hidden = true;
+        compareView.hidden = false;
+
+        const prices = selectedBuilds.map((b) => Number(b.totalPrice) || 0);
+        const minPrice = Math.min(...prices);
+        const metricsList = selectedBuilds.map((b) => analyzeBuildMetrics(b));
+
+        const headerColsHtml = selectedBuilds.map((build) => {
+            const scenarioKey = String(build.scenario || 'UNIVERSAL').toUpperCase();
+            const scenarioName = SCENARIO_LABELS[scenarioKey] || build.scenario || 'Універсальний';
+            const tagClass = SCENARIO_TAG_CLASS[scenarioKey] || 'tag--value';
+            const dateText = formatSavedDate(build.createdAt);
+
+            return `
+                <th>
+                    <span class="tag ${tagClass}">${escapeHtml(scenarioName)}</span>
+                    <div class="pcp-saved-cmp-col-title">${escapeHtml(build.title || 'Моя збірка')}</div>
+                    ${dateText ? `<div class="pcp-saved-cmp-col-date">${escapeHtml(dateText)}</div>` : ''}
+                </th>
+            `;
+        }).join('');
+
+        const priceColsHtml = selectedBuilds.map((build) => {
+            const price = Number(build.totalPrice) || 0;
+            const diff = price - minPrice;
+            const pctDiff = minPrice > 0 ? Math.round((diff / minPrice) * 100) : 0;
+            const isCheapest = diff === 0;
+
+            return `
+                <td>
+                    <div class="pcp-saved-cmp-price ${isCheapest ? 'is-best' : ''}">${formatUah(price)}</div>
+                    ${isCheapest
+                ? `<span class="pcp-saved-cmp-delta pcp-saved-cmp-delta--best">✓ Найдешевша</span>`
+                : `<span class="pcp-saved-cmp-delta pcp-saved-cmp-delta--diff">+${formatUah(diff)} (+${pctDiff}%)</span>`
+            }
+                </td>
+            `;
+        }).join('');
+
+        const psuColsHtml = metricsList.map((m) => {
+            const pillClass = m.psuStatus === 'danger'
+                ? 'pcp-saved-cmp-pill--danger'
+                : (m.psuStatus === 'warn' ? 'pcp-saved-cmp-pill--warn' : 'pcp-saved-cmp-pill--ok');
+            return `
+                <td>
+                    <span class="pcp-saved-cmp-pill ${pillClass}">${escapeHtml(m.psuLabel)}</span>
+                </td>
+            `;
+        }).join('');
+
+        const partCategories = [
+            { key: 'CPU', label: 'Процесор' },
+            { key: 'GPU', label: 'Відеокарта' },
+            { key: 'RAM', label: "Оперативна пам'ять" },
+            { key: 'STORAGE', label: 'Накопичувач' },
+            { key: 'MOTHERBOARD', label: 'Материнська плата' },
+            { key: 'PSU', label: 'Блок живлення' },
+            { key: 'CASE', label: 'Корпус' }
+        ];
+
+        const partRowsHtml = partCategories.map(({ key, label }) => {
+            const names = metricsList.map((m) => (m.byCat[key] ? getItemName(m.byCat[key]) : '—'));
+            const uniqueNames = new Set(names.filter((n) => n !== '—'));
+            const hasDiff = uniqueNames.size > 1;
+
+            const cells = metricsList.map((m) => {
+                const item = m.byCat[key];
+                if (!item) return `<td>—</td>`;
+                return `
+                    <td>
+                        <div class="pcp-saved-cmp-part ${hasDiff ? 'is-diff' : ''}">${escapeHtml(getItemName(item))}</div>
+                        ${item.price ? `<span class="pcp-saved-cmp-part-price">${formatUah(item.price)}</span>` : ''}
+                    </td>
+                `;
+            }).join('');
+
+            return `
+                <tr>
+                    <td>${escapeHtml(label)}</td>
+                    ${cells}
+                </tr>
+            `;
+        }).join('');
+
+        const actionColsHtml = selectedBuilds.map((build) => {
+            const id = getBuildId(build);
+            return `
+                <td>
+                    <button type="button" class="pcp-saved-cmp-open-btn" data-compare-open-id="${escapeHtml(id)}">
+                        Відкрити збірку
+                    </button>
+                </td>
+            `;
+        }).join('');
+
+        compareView.innerHTML = `
+            <div class="pcp-saved-compare-header">
+                <button type="button" id="backFromSavedCompareBtn" class="pcp-saved-compare-back">
+                    ← Назад до списку збірок
+                </button>
+                <h2 class="pcp-saved-compare-title">Порівняння збірок (${selectedBuilds.length})</h2>
+            </div>
+
+            <div class="pcp-saved-compare-scroll">
+                <table class="pcp-saved-cmp-table">
+                    <thead>
+                        <tr>
+                            <th>Параметр</th>
+                            ${headerColsHtml}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Загальна вартість</td>
+                            ${priceColsHtml}
+                        </tr>
+                        <tr>
+                            <td>Споживання / БЖ</td>
+                            ${psuColsHtml}
+                        </tr>
+                        ${partRowsHtml}
+                        <tr>
+                            <td>Дія</td>
+                            ${actionColsHtml}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    function renderSavedBuildsGrid() {
+        const grid = document.getElementById('savedBuildsGrid');
+        const emptyState = document.getElementById('savedBuildsEmpty');
+        const filterBar = document.getElementById('myBuildsFilterBar');
+        if (!grid || !emptyState) return;
+
+        const { compareView } = ensureCompareElements();
+
+        if (state.isCompareViewOpen && state.selectedCompareIds.size >= 2) {
+            updateCompareFloatingBar(state.savedBuilds.length);
+            renderSavedBuildsCompareTable();
+            return;
+        }
+
+        if (compareView) compareView.hidden = true;
+        if (filterBar) filterBar.hidden = false;
+        grid.hidden = false;
+
+        const filtered = state.activeFilter === 'ALL'
+            ? state.savedBuilds
+            : state.savedBuilds.filter((b) => String(b.scenario || '').toUpperCase() === state.activeFilter);
+
+        if (filtered.length === 0) {
+            grid.innerHTML = '';
+            emptyState.hidden = false;
+            updateCompareFloatingBar(0);
+            return;
+        }
+
+        emptyState.hidden = true;
+        grid.innerHTML = filtered.map((build) => {
+            const id = getBuildId(build);
+            const isSelected = state.selectedCompareIds.has(id);
+            const scenarioKey = String(build.scenario || 'UNIVERSAL').toUpperCase();
+            const scenarioName = SCENARIO_LABELS[scenarioKey] || build.scenario || 'Універсальний';
+            const tagClass = SCENARIO_TAG_CLASS[scenarioKey] || 'tag--value';
+            const title = build.title || 'Моя збірка';
+            const dateText = formatSavedDate(build.createdAt);
+            const items = Array.isArray(build.items) ? build.items : [];
+
+            const partsHtml = items.map((item) => {
+                const cat = CATEGORY_LABELS[String(item.category || '').toUpperCase()] || item.category || '';
+                return `
+                    <div class="saved-part-row">
+                        <span class="saved-part-cat">${escapeHtml(cat)}</span>
+                        <span class="saved-part-name" title="${escapeHtml(getItemName(item))}">${escapeHtml(getItemName(item))}</span>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <article class="saved-build-card ${isSelected ? 'is-selected-for-compare' : ''}" data-build-id="${escapeHtml(id)}">
+                    <div class="saved-card-compare-row">
+                        <button
+                            type="button"
+                            class="saved-compare-check ${isSelected ? 'is-checked' : ''}"
+                            data-action="toggle-compare"
+                            data-id="${escapeHtml(id)}"
+                            aria-pressed="${String(isSelected)}"
+                        >
+                            <span class="saved-compare-check__box">${isSelected ? '✓' : ''}</span>
+                            <span>${isSelected ? 'Обрано' : 'До порівняння'}</span>
+                        </button>
+                        <span class="saved-card-date">${escapeHtml(dateText)}</span>
+                    </div>
+                    <div class="saved-card-top">
+                        <span class="tag ${tagClass}">${escapeHtml(scenarioName)}</span>
+                    </div>
+                    <h3 class="saved-card-title">${escapeHtml(title)}</h3>
+                    <div class="saved-card-price">${formatUah(build.totalPrice)}</div>
+                    <div class="saved-card-parts">${partsHtml}</div>
+                    <div class="saved-card-actions saved-card-actions--three">
+                        <button type="button" class="btn-open-saved-build" data-action="open" data-id="${escapeHtml(id)}">
+                            Відкрити збірку
+                        </button>
+                        <button type="button" class="btn-edit-saved-build" data-action="edit" data-id="${escapeHtml(id)}">
+                            Редагувати
+                        </button>
+                        <button type="button" class="btn-delete-saved-build" data-action="delete" data-id="${escapeHtml(id)}">
+                            Видалити
+                        </button>
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+        updateCompareFloatingBar(filtered.length);
+    }
+
+    function openMyBuildsView() {
+        const view = document.getElementById('myBuildsView');
+        const mainContent = document.getElementById('mainContent');
+        if (!view || !mainContent) return;
+
         if (!state.token) {
-            state.pendingSavePayload = buildPayload;
-            state.pendingSaveButton = buttonEl;
             openAuthModal('login');
             return;
         }
 
-        if (buttonEl) buttonEl.disabled = true;
-        try {
-            await apiFetch('/api/profile/builds', {
-                method: 'POST',
-                body: JSON.stringify(buildPayload)
-            });
-
-            if (buttonEl) {
-                buttonEl.classList.add('is-saved');
-                buttonEl.innerHTML = '✓ Збережено';
-            }
-
-            showToast('Збірку збережено. Ми покажемо, коли ціна зміниться.');
-            await loadSavedBuilds();
-        } catch (err) {
-            showToast(err.message);
-        } finally {
-            if (buttonEl) buttonEl.disabled = false;
-        }
+        state.isCompareViewOpen = false;
+        mainContent.hidden = true;
+        view.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        fetchSavedBuilds();
     }
 
-    async function loadSavedBuilds() {
-        if (!state.token) return;
-        try {
-            const list = await apiFetch('/api/profile/builds');
-            state.savedBuilds = Array.isArray(list) ? list : [];
-            renderHeaderProfile();
-            renderMyBuildsGrid();
-        } catch (err) {
-            console.error('Failed to load saved builds:', err);
+    function closeMyBuildsView() {
+        const view = document.getElementById('myBuildsView');
+        const mainContent = document.getElementById('mainContent');
+        state.isCompareViewOpen = false;
+        if (view) view.hidden = true;
+        if (mainContent) mainContent.hidden = false;
+    }
+
+    function openSavedBuildInMain(buildId) {
+        const build = state.savedBuilds.find((b) => String(getBuildId(b)) === String(buildId));
+        if (!build) return;
+
+        const normalizedItems = (build.items || []).map((item) => ({
+            ...item,
+            componentName: getItemName(item),
+            name: getItemName(item)
+        }));
+
+        const normalizedBuild = {
+            ...build,
+            items: normalizedItems
+        };
+
+        closeMyBuildsView();
+
+        if (typeof window.PCPickerRenderExternalBuilds === 'function') {
+            window.PCPickerRenderExternalBuilds([normalizedBuild]);
+            showToast(`Збірку «${build.title}» відкрито в конфігураторі.`);
+        } else {
+            showToast('Оновіть app.js для відкриття збереженої збірки.');
         }
     }
 
     async function deleteSavedBuild(buildId) {
-        if (!buildId) return;
         try {
-            await apiFetch(`/api/profile/builds/${encodeURIComponent(buildId)}`, {
-                method: 'DELETE'
-            });
-            state.savedBuilds = state.savedBuilds.filter(
-                (b) => String(getBuildId(b)) !== String(buildId)
-            );
+            await apiFetch(`/api/builds/${encodeURIComponent(buildId)}`, { method: 'DELETE' });
+            state.savedBuilds = state.savedBuilds.filter((b) => String(getBuildId(b)) !== String(buildId));
+            state.selectedCompareIds.delete(String(buildId));
+            if (state.selectedCompareIds.size < 2) {
+                state.isCompareViewOpen = false;
+            }
             renderHeaderProfile();
-            renderMyBuildsGrid();
-            showToast('Збірку видалено з профілю.');
+            renderSavedBuildsGrid();
+            showToast('Збірку видалено.');
         } catch (err) {
-            showToast(err.message || 'Не вдалося видалити збірку');
+            showToast(`Помилка видалення: ${err.message}`);
         }
     }
 
-    function ensureEditModalExists() {
-        injectEditModalStyles();
-        let backdrop = document.getElementById('editBuildModal');
+    /* === Редагування збереженої збірки === */
+    async function fetchAvailableComponents() {
+        if (Array.isArray(state.availableComponents) && state.availableComponents.length > 0) {
+            return state.availableComponents;
+        }
+        const list = await apiFetch('/api/components');
+        state.availableComponents = Array.isArray(list) ? list : [];
+        return state.availableComponents;
+    }
+
+    function ensureEditBuildModal() {
+        injectProfileFeatureStyles();
+        let backdrop = document.getElementById('editSavedBuildModal');
         if (backdrop) return backdrop;
 
         backdrop = document.createElement('div');
-        backdrop.id = 'editBuildModal';
+        backdrop.id = 'editSavedBuildModal';
         backdrop.className = 'pcp-modal-backdrop';
         backdrop.hidden = true;
         backdrop.innerHTML = `
             <div class="pcp-auth-modal pcp-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editBuildModalTitle">
                 <button type="button" class="pcp-modal-close" id="closeEditBuildModalBtn" aria-label="Закрити">✕</button>
                 <h2 id="editBuildModalTitle" class="auth-modal-title">Редагувати збірку</h2>
-                <p class="auth-modal-subtitle">Зміни назву, сценарій або заміни комплектуючі.</p>
-
-                <form id="editBuildForm" class="auth-form" novalidate>
+                <form id="editSavedBuildForm" class="auth-form">
                     <div class="auth-field">
-                        <label for="editBuildTitleInput">НАЗВА ЗБІРКИ</label>
-                        <input type="text" id="editBuildTitleInput" required>
+                        <label for="editBuildTitleInput">Назва збірки</label>
+                        <input type="text" id="editBuildTitleInput" required maxlength="100">
                     </div>
-
                     <div class="auth-field">
-                        <label for="editBuildScenarioSelect">СЦЕНАРІЙ</label>
+                        <label for="editBuildScenarioSelect">Сценарій</label>
                         <select id="editBuildScenarioSelect" class="pcp-edit-select">
-                            <option value="UNIVERSAL">Універсальний</option>
                             <option value="GAMING">Ігри</option>
                             <option value="WORK">Монтаж і 3D</option>
                             <option value="OFFICE">Офіс і навчання</option>
+                            <option value="UNIVERSAL">Універсальний</option>
                         </select>
                     </div>
-
-                    <div id="editBuildPartsContainer" class="pcp-edit-parts"></div>
-
-                    <div class="pcp-edit-total-row">
-                        <span>Нова вартість збірки:</span>
-                        <strong id="editBuildTotalPrice">0 ₴</strong>
+                    <div class="auth-field">
+                        <label>Комплектуючі</label>
+                        <div id="editBuildPartsList" class="pcp-edit-parts"></div>
                     </div>
-
-                    <div id="editBuildError" class="auth-server-error" hidden></div>
-
-                    <button type="submit" id="saveEditedBuildBtn" class="auth-submit-btn">Зберегти зміни</button>
+                    <div class="pcp-edit-total-row">
+                        <span>Орієнтовна сума:</span>
+                        <strong id="editBuildTotalValue">0 ₴</strong>
+                    </div>
+                    <p id="editBuildError" class="auth-server-error" hidden></p>
+                    <button type="submit" id="editBuildSubmitBtn" class="btn-auth-submit">Зберегти зміни</button>
                 </form>
             </div>
         `;
@@ -945,99 +2386,107 @@
             if (e.target === backdrop) closeEditBuildModal();
         });
         document.getElementById('closeEditBuildModalBtn')?.addEventListener('click', closeEditBuildModal);
-        document.getElementById('editBuildForm')?.addEventListener('submit', handleEditBuildSubmit);
+        document.getElementById('editSavedBuildForm')?.addEventListener('submit', handleEditBuildSubmit);
 
         return backdrop;
     }
 
-    function closeEditBuildModal() {
-        const modal = document.getElementById('editBuildModal');
-        if (modal) modal.hidden = true;
-        state.editingBuildId = null;
-        document.body.style.overflow = '';
-    }
-
-    function recalculateEditModalTotal() {
-        const container = document.getElementById('editBuildPartsContainer');
-        const totalEl = document.getElementById('editBuildTotalPrice');
-        if (!container || !totalEl) return;
-
-        let sum = 0;
-        container.querySelectorAll('select[data-edit-part-select]').forEach((sel) => {
+    function updateEditModalTotal() {
+        const selects = document.querySelectorAll('#editBuildPartsList select');
+        let total = 0;
+        selects.forEach((sel) => {
             const opt = sel.options[sel.selectedIndex];
-            sum += Number(opt?.dataset?.price || 0);
+            total += Number(opt?.dataset?.price || 0);
         });
-        totalEl.textContent = formatUah(sum);
+        const totalEl = document.getElementById('editBuildTotalValue');
+        if (totalEl) totalEl.textContent = formatUah(total);
     }
 
     async function openEditBuildModal(buildId) {
         const build = state.savedBuilds.find((b) => String(getBuildId(b)) === String(buildId));
         if (!build) return;
 
-        const modal = ensureEditModalExists();
-        state.editingBuildId = getBuildId(build);
+        const modal = ensureEditBuildModal();
+        state.editingBuildId = idOrStr(getBuildId(build));
 
         const titleInput = document.getElementById('editBuildTitleInput');
         const scenarioSelect = document.getElementById('editBuildScenarioSelect');
-        const partsContainer = document.getElementById('editBuildPartsContainer');
-        const errorBox = document.getElementById('editBuildError');
+        const partsList = document.getElementById('editBuildPartsList');
+        const errorEl = document.getElementById('editBuildError');
 
         titleInput.value = build.title || '';
-        scenarioSelect.value = SCENARIO_LABELS[build.scenario] ? build.scenario : 'UNIVERSAL';
-        errorBox.hidden = true;
-        partsContainer.innerHTML = `<div class="saved-unchanged-note">Завантаження комплектуючих...</div>`;
+        const scenarioUpper = String(build.scenario || 'UNIVERSAL').toUpperCase();
+        scenarioSelect.value = SCENARIO_LABELS[scenarioUpper] ? scenarioUpper : 'UNIVERSAL';
+        errorEl.hidden = true;
+        partsList.innerHTML = `<div class="saved-part-cat">Завантаження списку комплектуючих...</div>`;
 
         modal.hidden = false;
         document.body.style.overflow = 'hidden';
 
-        if (!state.availableComponents) {
-            try {
-                const comps = await apiFetch('/api/profile/components');
-                state.availableComponents = Array.isArray(comps) ? comps : [];
-            } catch (err) {
-                state.availableComponents = [];
-            }
-        }
+        try {
+            const components = await fetchAvailableComponents();
+            const items = Array.isArray(build.items) ? build.items : [];
 
-        const items = build.items || [];
-        partsContainer.innerHTML = items.map((item) => {
-            const cat = String(item.category || '').toUpperCase();
-            const catLabel = CATEGORY_LABELS[cat] || cat;
-            const currentId = String(item.componentId ?? '');
+            partsList.innerHTML = items.map((item, idx) => {
+                const cat = String(item.category || '').toUpperCase();
+                const catLabel = CATEGORY_LABELS[cat] || item.category || `Компонент ${idx + 1}`;
+                const sameCatComponents = components.filter((c) => {
+                    const cCat = String(c.category || '').toUpperCase();
+                    if (cat === 'STORAGE' || cat === 'SSD') {
+                        return cCat === 'STORAGE' || cCat === 'SSD';
+                    }
+                    return cCat === cat;
+                });
 
-            let optionsList = state.availableComponents.filter(
-                (c) => String(c.category || '').toUpperCase() === cat
-            );
+                const currentId = item.componentId ?? item.id;
+                const options = [...sameCatComponents];
+                if (!options.some((c) => String(c.id) === String(currentId))) {
+                    options.unshift({
+                        id: currentId,
+                        name: getItemName(item),
+                        price: item.price || 0,
+                        category: item.category
+                    });
+                }
 
-            if (optionsList.length === 0 && currentId) {
-                optionsList = [{
-                    id: item.componentId,
-                    name: getItemName(item),
-                    category: cat,
-                    priceUah: item.currentPriceUah ?? item.savedPriceUah ?? 0
-                }];
-            }
+                const optionsHtml = options.map((comp) => {
+                    const selected = String(comp.id) === String(currentId) ? 'selected' : '';
+                    return `<option value="${escapeHtml(comp.id)}" data-price="${Number(comp.price) || 0}" ${selected}>
+                        ${escapeHtml(comp.name)} (${formatUah(comp.price)})
+                    </option>`;
+                }).join('');
 
-            const optionsHtml = optionsList.map((opt) => {
-                const selected = String(opt.id) === currentId ? 'selected' : '';
-                return `<option value="${escapeHtml(opt.id)}" data-price="${Number(opt.priceUah || 0)}" ${selected}>
-                    ${escapeHtml(opt.name)} — ${formatUah(opt.priceUah)}
-                </option>`;
+                return `
+                    <div>
+                        <div class="saved-part-cat" style="margin-bottom: 4px;">${escapeHtml(catLabel)}</div>
+                        <select class="pcp-edit-select" data-item-index="${idx}" data-category="${escapeHtml(item.category || '')}">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                `;
             }).join('');
 
-            return `
-                <div class="auth-field">
-                    <label>${escapeHtml(catLabel)}</label>
-                    <select class="pcp-edit-select" data-edit-part-select>${optionsHtml}</select>
-                </div>
-            `;
-        }).join('');
+            partsList.querySelectorAll('select').forEach((sel) => {
+                sel.addEventListener('change', updateEditModalTotal);
+            });
+            updateEditModalTotal();
+        } catch (err) {
+            partsList.innerHTML = '';
+            errorEl.textContent = `Не вдалося завантажити комплектуючі: ${err.message}`;
+            errorEl.hidden = false;
+        }
+    }
 
-        partsContainer.querySelectorAll('select[data-edit-part-select]').forEach((sel) => {
-            sel.addEventListener('change', recalculateEditModalTotal);
-        });
+    function idOrStr(val) {
+        const num = Number(val);
+        return !Number.isNaN(num) && String(num) === String(val) ? num : val;
+    }
 
-        recalculateEditModalTotal();
+    function closeEditBuildModal() {
+        const modal = document.getElementById('editSavedBuildModal');
+        if (modal) modal.hidden = true;
+        state.editingBuildId = null;
+        document.body.style.overflow = '';
     }
 
     async function handleEditBuildSubmit(event) {
@@ -1046,199 +2495,151 @@
 
         const titleInput = document.getElementById('editBuildTitleInput');
         const scenarioSelect = document.getElementById('editBuildScenarioSelect');
-        const partsContainer = document.getElementById('editBuildPartsContainer');
-        const errorBox = document.getElementById('editBuildError');
-        const submitBtn = document.getElementById('saveEditedBuildBtn');
+        const submitBtn = document.getElementById('editBuildSubmitBtn');
+        const errorEl = document.getElementById('editBuildError');
 
-        const componentIds = Array.from(
-            partsContainer.querySelectorAll('select[data-edit-part-select]')
-        )
-            .map((sel) => Number(sel.value))
-            .filter((id) => !Number.isNaN(id) && id > 0);
-
-        errorBox.hidden = true;
-        submitBtn.disabled = true;
-
-        try {
-            await apiFetch(`/api/profile/builds/${encodeURIComponent(state.editingBuildId)}`, {
-                method: 'PUT',
-                body: JSON.stringify({
-                    title: titleInput.value.trim(),
-                    scenario: scenarioSelect.value,
-                    componentIds
-                })
-            });
-
-            closeEditBuildModal();
-            showToast('Збірку оновлено.');
-            await loadSavedBuilds();
-        } catch (err) {
-            errorBox.textContent = err.message || 'Помилка оновлення збірки';
-            errorBox.hidden = false;
-        } finally {
-            submitBtn.disabled = false;
-        }
-    }
-
-    function openMyBuildsView() {
-        const section = document.getElementById('myBuildsSection');
-        if (!section) return;
-        section.hidden = false;
-        section.scrollIntoView({ behavior: 'smooth' });
-        loadSavedBuilds();
-    }
-
-    function closeMyBuildsView() {
-        const section = document.getElementById('myBuildsSection');
-        if (section) section.hidden = true;
-    }
-
-    function renderMyBuildsGrid() {
-        injectEditModalStyles();
-        const grid = document.getElementById('myBuildsGrid');
-        const cheaperSummary = document.getElementById('cheaperSummaryBadge');
-        if (!grid) return;
-
-        const cheaperList = state.savedBuilds.filter((b) => Number(b.priceDiffUah) < 0);
-        const expensiveList = state.savedBuilds.filter((b) => Number(b.priceDiffUah) > 0);
-
-        document.getElementById('countAll').textContent = state.savedBuilds.length;
-        document.getElementById('countCheaper').textContent = cheaperList.length;
-        document.getElementById('countExpensive').textContent = expensiveList.length;
-
-        if (cheaperList.length > 0) {
-            cheaperSummary.hidden = false;
-            cheaperSummary.textContent = `🔔 ${cheaperList.length} ${cheaperList.length === 1 ? 'збірка подешевшала' : 'збірки подешевшали'}`;
-        } else {
-            cheaperSummary.hidden = true;
-        }
-
-        const filtered = state.savedBuilds.filter((b) => {
-            const diff = Number(b.priceDiffUah) || 0;
-            if (state.activeFilter === 'CHEAPER') return diff < 0;
-            if (state.activeFilter === 'EXPENSIVE') return diff > 0;
-            return true;
-        });
-
-        if (filtered.length === 0) {
-            grid.innerHTML = `<div class="my-builds-empty">У цій категорії поки немає збережених збірок.</div>`;
+        const title = titleInput.value.trim();
+        if (!title) {
+            errorEl.textContent = 'Введіть назву збірки';
+            errorEl.hidden = false;
             return;
         }
 
-        grid.innerHTML = filtered.map((build) => {
-            const bId = getBuildId(build);
-            const diff = Number(build.priceDiffUah) || 0;
-            const isCheaper = diff < 0;
-            const isExpensive = diff > 0;
-            const scenarioLabel = SCENARIO_LABELS[build.scenario] || build.scenario || 'Збірка ПК';
+        const selects = document.querySelectorAll('#editBuildPartsList select');
+        const componentIds = Array.from(selects)
+            .map((sel) => idOrStr(sel.value))
+            .filter((v) => v !== '' && v !== null && v !== undefined);
 
-            let deltaBadgeHtml = `<span class="price-delta-badge unchanged">= Без змін</span>`;
-            if (isCheaper) {
-                deltaBadgeHtml = `<span class="price-delta-badge cheaper">▼ -${formatUah(Math.abs(diff))} дешевше</span>`;
-            } else if (isExpensive) {
-                deltaBadgeHtml = `<span class="price-delta-badge expensive">▲ +${formatUah(diff)} дорожче</span>`;
+        errorEl.hidden = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Збереження...';
+
+        try {
+            const payload = {
+                title,
+                scenario: scenarioSelect.value,
+                componentIds
+            };
+
+            const updated = await apiFetch(`/api/builds/${encodeURIComponent(state.editingBuildId)}`, {
+                method: 'PUT',
+                body: JSON.stringify(payload)
+            });
+
+            if (updated && !updated.rawText) {
+                state.savedBuilds = state.savedBuilds.map((b) =>
+                    String(getBuildId(b)) === String(state.editingBuildId) ? updated : b
+                );
+            } else {
+                await fetchSavedBuilds();
             }
 
-            const changedItems = (build.items || []).filter((item) => Number(item.priceDiffUah) !== 0);
-            const changesBlockHtml = changedItems.length > 0
-                ? `
-                    <div class="saved-changes-box">
-                        <div class="saved-changes-heading">Що змінилось з моменту збереження</div>
-                        ${changedItems.map((item) => {
-                    const itemDiff = Number(item.priceDiffUah);
-                    const sign = itemDiff > 0 ? '+' : '-';
-                    const cls = itemDiff < 0 ? 'cheaper' : 'expensive';
-                    const catTitle = CATEGORY_LABELS[item.category] || item.category;
-                    return `
-                                <div class="saved-change-item">
-                                    <span>${escapeHtml(catTitle)} · ${escapeHtml(getItemName(item))}</span>
-                                    <span class="saved-change-diff ${cls}">${sign}${formatUah(Math.abs(itemDiff))}</span>
-                                </div>
-                            `;
-                }).join('')}
-                    </div>
-                `
-                : `<p class="saved-unchanged-note">Ціни всіх деталей не змінились. Перевіряємо щодня.</p>`;
-
-            return `
-                <article class="saved-build-card ${isCheaper ? 'is-cheaper' : ''}">
-                    <div class="saved-card-top">
-                        <span class="scenario-tag">${escapeHtml(scenarioLabel)}</span>
-                        <span class="saved-date">${escapeHtml(formatSavedDate(build.createdAt))}</span>
-                    </div>
-
-                    <h3 class="saved-card-title">${escapeHtml(build.title)}</h3>
-
-                    <div>
-                        <div class="saved-price-label">Зараз</div>
-                        <div class="saved-price-row">
-                            <span class="saved-current-price">${formatUah(build.currentTotalPriceUah)}</span>
-                            ${diff !== 0 ? `<span class="saved-old-price">${formatUah(build.savedTotalPriceUah)}</span>` : ''}
-                            ${deltaBadgeHtml}
-                        </div>
-                    </div>
-
-                    ${changesBlockHtml}
-
-                    <div class="saved-card-actions saved-card-actions--three">
-                        <button type="button" class="btn-open-saved-build" data-open-build-id="${escapeHtml(bId)}">Відкрити</button>
-                        <button type="button" class="btn-edit-saved-build" data-edit-build-id="${escapeHtml(bId)}">Редагувати</button>
-                        <button type="button" class="btn-delete-saved-build" data-delete-build-id="${escapeHtml(bId)}">Видалити</button>
-                    </div>
-                </article>
-            `;
-        }).join('');
-
-        grid.querySelectorAll('[data-delete-build-id]').forEach((btn) => {
-            btn.addEventListener('click', () => deleteSavedBuild(btn.dataset.deleteBuildId));
-        });
-
-        grid.querySelectorAll('[data-edit-build-id]').forEach((btn) => {
-            btn.addEventListener('click', () => openEditBuildModal(btn.dataset.editBuildId));
-        });
-
-        grid.querySelectorAll('[data-open-build-id]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const targetId = String(btn.dataset.openBuildId);
-                const build = state.savedBuilds.find((b) => String(getBuildId(b)) === targetId);
-                if (build && typeof window.onOpenSavedBuild === 'function') {
-                    closeMyBuildsView();
-                    window.onOpenSavedBuild(build);
-                }
-            });
-        });
+            renderHeaderProfile();
+            renderSavedBuildsGrid();
+            closeEditBuildModal();
+            showToast(`Збірку «${title}» оновлено!`);
+        } catch (err) {
+            errorEl.textContent = err.message;
+            errorEl.hidden = false;
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Зберегти зміни';
+        }
     }
 
-    async function init() {
-        injectEditModalStyles();
-        setupPasswordVisibilityToggle();
-        renderHeaderProfile();
-        syncAuthModeUI(state.authMode);
+    function extractBuildFromCard(cardEl) {
+        const title = cardEl.querySelector('.card-title, h3')?.textContent?.trim() || 'Збірка ПК';
+        const rawIds = cardEl.dataset.componentIds || '';
+        const componentIds = rawIds
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean)
+            .map((v) => (Number.isNaN(Number(v)) ? v : Number(v)));
+
+        const scenarioSelect = document.getElementById('scenarioSelect');
+        const scenarioMap = {
+            gaming: 'GAMING',
+            work: 'WORK',
+            office: 'OFFICE',
+            universal: 'UNIVERSAL'
+        };
+        const scenario = scenarioMap[scenarioSelect?.value] || 'UNIVERSAL';
+
+        return { title, scenario, componentIds };
+    }
+
+    async function saveBuildFromMainCard(payload, btnEl) {
+        if (!state.token) {
+            state.pendingSavePayload = payload;
+            state.pendingSaveButton = btnEl;
+            openAuthModal('login');
+            return;
+        }
+
+        if (!payload.componentIds || payload.componentIds.length === 0) {
+            showToast('Спочатку підберіть збірку, щоб зберегти її.');
+            return;
+        }
+
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = 'Зберігаємо...';
+        }
+
+        try {
+            const saved = await apiFetch('/api/builds', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+
+            if (saved && !saved.rawText) {
+                state.savedBuilds.unshift(saved);
+            } else {
+                await fetchSavedBuilds();
+            }
+            renderHeaderProfile();
+
+            if (btnEl) {
+                btnEl.classList.add('is-saved');
+                btnEl.textContent = '✓ Збережено в «Мої збірки»';
+            }
+            showToast(`Збірку «${payload.title}» збережено!`);
+        } catch (err) {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.textContent = 'Зберегти збірку';
+            }
+            showToast(`Помилка: ${err.message}`);
+        }
+    }
+
+    function bindEvents() {
+        injectProfileFeatureStyles();
 
         document.addEventListener('click', (e) => {
-            if (e.target.closest('#openAuthModalBtn')) {
-                e.preventDefault();
-                openAuthModal('login');
-                return;
-            }
-
-            if (e.target.closest('#profileMenuTriggerBtn')) {
-                e.preventDefault();
+            const triggerBtn = e.target.closest('#profileMenuTriggerBtn');
+            if (triggerBtn) {
+                e.stopPropagation();
                 toggleProfileDropdown();
                 return;
             }
 
             if (e.target.closest('#menuMyBuildsBtn')) {
-                e.preventDefault();
                 closeProfileDropdown();
                 openMyBuildsView();
                 return;
             }
 
+            if (e.target.closest('#menuProfileSettingsBtn')) {
+                closeProfileDropdown();
+                openProfileSettingsModal();
+                return;
+            }
+
             if (e.target.closest('#menuLogoutBtn')) {
-                e.preventDefault();
                 closeProfileDropdown();
                 clearSession();
+                showToast('Ви виййшли з акаунта.');
                 return;
             }
 
@@ -1246,86 +2647,99 @@
                 closeProfileDropdown();
             }
 
+            if (e.target.closest('#openAuthModalBtn')) {
+                openAuthModal('login');
+                return;
+            }
+
             const tabBtn = e.target.closest('#authModal .auth-tab');
-            if (tabBtn) {
-                e.preventDefault();
-                state.authRequestSeq++;
+            if (tabBtn && tabBtn.dataset.authTab) {
                 syncAuthModeUI(tabBtn.dataset.authTab);
                 return;
             }
 
             if (e.target.closest('#authSwitchModeBtn')) {
-                e.preventDefault();
-                state.authRequestSeq++;
                 syncAuthModeUI(state.authMode === 'login' ? 'register' : 'login');
                 return;
             }
 
-            if (e.target.closest('#closeAuthModalBtn') || e.target.id === 'authModal') {
-                closeAuthModal();
+            const saveBtn = e.target.closest('.btn-save-build');
+            if (saveBtn) {
+                const card = saveBtn.closest('.build-card');
+                if (card) {
+                    const payload = extractBuildFromCard(card);
+                    saveBuildFromMainCard(payload, saveBtn);
+                }
             }
         });
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeProfileDropdown();
-                closeAuthModal();
-                closeEditBuildModal();
-            }
+        document.getElementById('closeAuthModalBtn')?.addEventListener('click', closeAuthModal);
+        document.getElementById('authModal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'authModal') closeAuthModal();
         });
 
-        const emailInput = document.getElementById('authEmailInput');
-        const passwordInput = document.getElementById('authPasswordInput');
+        document.getElementById('authForm')?.addEventListener('submit', handleAuthSubmit);
 
-        emailInput?.addEventListener('input', () => {
-            emailInput.classList.remove('input-invalid');
+        document.getElementById('authEmailInput')?.addEventListener('input', (e) => {
+            e.target.classList.remove('input-invalid');
             const emailErr = getOrCreateEmailErrorEl();
             if (emailErr) emailErr.hidden = true;
             const serverErr = document.getElementById('authServerError');
             if (serverErr) serverErr.hidden = true;
         });
 
-        passwordInput?.addEventListener('input', () => {
-            passwordInput.classList.remove('input-invalid');
-            const passwordErr = document.getElementById('authPasswordError');
-            if (passwordErr) passwordErr.hidden = true;
+        document.getElementById('authPasswordInput')?.addEventListener('input', (e) => {
+            e.target.classList.remove('input-invalid');
+            const pwdErr = document.getElementById('authPasswordError');
+            if (pwdErr) pwdErr.hidden = true;
             const serverErr = document.getElementById('authServerError');
             if (serverErr) serverErr.hidden = true;
         });
 
-        document.getElementById('authForm')?.addEventListener('submit', handleAuthSubmit);
         document.getElementById('closeMyBuildsBtn')?.addEventListener('click', closeMyBuildsView);
+        document.getElementById('emptyGoPickerBtn')?.addEventListener('click', closeMyBuildsView);
 
-        document.querySelectorAll('#myBuildsFilters .filter-pill').forEach((pill) => {
-            pill.addEventListener('click', () => {
-                state.activeFilter = pill.dataset.filter;
-                document.querySelectorAll('#myBuildsFilters .filter-pill').forEach((p) => p.classList.remove('active'));
-                pill.classList.add('active');
-                renderMyBuildsGrid();
-            });
+        document.getElementById('myBuildsFilterBar')?.addEventListener('click', (e) => {
+            const chip = e.target.closest('.filter-chip');
+            if (!chip) return;
+            document.querySelectorAll('#myBuildsFilterBar .filter-chip').forEach((c) => c.classList.remove('active'));
+            chip.classList.add('active');
+            state.activeFilter = chip.dataset.filter || 'ALL';
+            state.isCompareViewOpen = false;
+            renderSavedBuildsGrid();
         });
 
-        if (state.token) {
-            try {
-                const me = await apiFetch('/api/auth/me');
-                if (me && !me.rawText) {
-                    saveSession(state.token, me, state.user?.name);
-                }
-            } catch (err) {
-                if (!state.token) return;
+        document.getElementById('savedBuildsGrid')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const action = btn.dataset.action;
+            const id = btn.dataset.id;
+            if (action === 'toggle-compare') toggleBuildCompareSelection(id);
+            if (action === 'open') openSavedBuildInMain(id);
+            if (action === 'edit') openEditBuildModal(id);
+            if (action === 'delete') deleteSavedBuild(id);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeProfileDropdown();
+                closeProfileSettingsModal();
+                closeEditBuildModal();
+                closeAuthModal();
             }
-            await loadSavedBuilds();
+        });
+
+        setupPasswordVisibilityToggle();
+        renderHeaderProfile();
+        if (state.token) {
+            fetchCurrentUser();
+            fetchSavedBuilds();
         }
     }
 
-    window.PCPickerProfile = {
-        saveBuild: saveBuildToProfile,
-        openMyBuilds: openMyBuildsView
-    };
-
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
+        document.addEventListener('DOMContentLoaded', bindEvents);
     } else {
-        init();
+        bindEvents();
     }
 })();
