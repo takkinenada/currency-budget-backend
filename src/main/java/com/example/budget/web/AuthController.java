@@ -47,6 +47,10 @@ public class AuthController {
         // user.setName(request.name());
         userRepository.save(user);
 
+        if (request.name() != null && !request.name().isBlank()) {
+            user.setName(request.name().trim());
+        }
+
         return ResponseEntity.ok("Реєстрація успішна");
     }
 
@@ -68,7 +72,7 @@ public class AuthController {
             return ResponseEntity.status(401).build();
         }
         User user = userRepository.findByEmail(principal.getName()).orElseThrow();
-        return ResponseEntity.ok(user);
+        return ResponseEntity.ok(ProfileController.ProfileResponse.from(user));
     }
 
     public record RegisterRequest(String email, String password, String name) {}

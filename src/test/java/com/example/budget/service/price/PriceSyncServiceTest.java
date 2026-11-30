@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,10 +44,10 @@ class PriceSyncServiceTest {
         );
 
         when(offerRepository.findAllWithComponent()).thenReturn(List.of(rozetka, comfy));
-        when(rozetkaClient.fetchOffer("https://rozetka.com.ua/p123/", null))
+        when(rozetkaClient.fetchOffer(eq("https://rozetka.com.ua/p123/"), isNull(), any(), any()))
                 .thenReturn(Optional.of(new StorePriceClient.ParsedOffer(
                         new BigDecimal("14000"), false, "https://rozetka.com.ua/p123/", "123")));
-        when(comfyClient.fetchOffer("https://comfy.ua/rtx4060.html", null))
+        when(comfyClient.fetchOffer(eq("https://comfy.ua/rtx4060.html"), isNull(), any(), any()))
                 .thenReturn(Optional.of(new StorePriceClient.ParsedOffer(
                         new BigDecimal("14500"), true, "https://comfy.ua/rtx4060.html", "456")));
 
@@ -72,7 +75,7 @@ class PriceSyncServiceTest {
         );
 
         when(offerRepository.findAllWithComponent()).thenReturn(List.of(rozetka));
-        when(rozetkaClient.fetchOffer("https://rozetka.com.ua/p999/", null))
+        when(rozetkaClient.fetchOffer(eq("https://rozetka.com.ua/p999/"), isNull(), any(), any()))
                 .thenReturn(Optional.of(new StorePriceClient.ParsedOffer(
                         new BigDecimal("7000"), false, "https://rozetka.com.ua/p999/", "999")));
 

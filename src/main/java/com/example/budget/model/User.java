@@ -32,6 +32,12 @@ public class User {
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SavedBuild> savedBuilds = new ArrayList<>();
 
+    @Column(length = 100)
+    private String name;
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
