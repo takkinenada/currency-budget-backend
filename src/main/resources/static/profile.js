@@ -2837,7 +2837,27 @@
                 if (action === 'toggle-compare') toggleBuildCompareSelection(id);
                 if (action === 'open') openSavedBuildInMain(id);
                 if (action === 'edit') openEditBuildModal(id);
-                if (action === 'delete') deleteSavedBuild(id);
+                if (action === 'delete') {
+                    if (gridActionBtn.dataset.confirmPending === 'true') {
+                        clearTimeout(Number(gridActionBtn.dataset.confirmTimer));
+                        gridActionBtn.disabled = true;
+                        gridActionBtn.textContent = 'Видаляємо...';
+                        deleteSavedBuild(id);
+                    } else {
+                        gridActionBtn.dataset.confirmPending = 'true';
+                        gridActionBtn.classList.add('is-confirming');
+                        gridActionBtn.textContent = 'Точно видалити?';
+
+                        const timerId = setTimeout(() => {
+                            if (document.body.contains(gridActionBtn)) {
+                                delete gridActionBtn.dataset.confirmPending;
+                                gridActionBtn.classList.remove('is-confirming');
+                                gridActionBtn.textContent = 'Видалити';
+                            }
+                        }, 3000);
+                        gridActionBtn.dataset.confirmTimer = String(timerId);
+                    }
+                }
                 return;
             }
 

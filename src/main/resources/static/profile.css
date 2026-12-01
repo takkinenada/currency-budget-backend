@@ -532,6 +532,61 @@
     gap: 8px;
 }
 
+/* Единый стиль цены на карточке сохранённой сборки */
+.saved-card-price {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--pcp-text);
+}
+
+/* Аккуратный список комплектующих в карточке «Мої збірки» */
+.saved-card-parts {
+    display: flex;
+    flex-direction: column;
+    margin-top: 2px;
+    border-top: 1px solid var(--pcp-border);
+    border-bottom: 1px solid var(--pcp-border);
+}
+
+.saved-part-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--pcp-border);
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.saved-part-row:last-child {
+    border-bottom: none;
+}
+
+.saved-part-cat {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--pcp-text-muted);
+}
+
+.saved-part-name {
+    min-width: 0;
+    font-weight: 600;
+    color: var(--pcp-text);
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.saved-card-date {
+    font-size: 12px;
+    color: var(--pcp-text-muted);
+}
+
 .btn-open-saved-build {
     height: 38px;
     border: none;
@@ -618,4 +673,72 @@
     .btn-header-profile {
         padding: 0 6px;
     }
+}
+
+/* Компактная шапка для узких экранов (360px - 420px) */
+@media (max-width: 420px) {
+    .site-header__inner,
+    .header-inner,
+    header .container {
+        gap: 6px !important;
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    .brand__name,
+    .logo-text {
+        font-size: 15px !important;
+    }
+
+    .header-profile-slot {
+        min-width: 0;
+        flex-shrink: 1;
+    }
+
+    .btn-header-profile.pcp-profile-trigger {
+        height: 34px !important;
+        padding: 0 7px 0 4px !important;
+        gap: 5px !important;
+        max-width: 145px;
+    }
+
+    .profile-avatar-circle {
+        width: 22px !important;
+        height: 22px !important;
+        font-size: 11px !important;
+        flex-shrink: 0;
+    }
+
+    .header-profile-name {
+        max-width: 56px !important;
+        font-size: 12px !important;
+    }
+
+    .header-profile-count-badge {
+        min-width: 18px !important;
+        height: 18px !important;
+        padding: 0 5px !important;
+        font-size: 10px !important;
+        flex-shrink: 0;
+    }
+
+    .header-profile-chevron {
+        display: none !important;
+    }
+
+    .theme-toggle,
+    .burger-btn,
+    .mobile-menu-btn {
+        flex-shrink: 0 !important;
+        width: 34px !important;
+        height: 34px !important;
+        padding: 0 !important;
+    }
+}
+
+.btn-delete-saved-build.is-confirming {
+    border-color: var(--pcp-red) !important;
+    background: var(--pcp-red-bg) !important;
+    color: var(--pcp-red) !important;
+    font-weight: 700 !important;
 }
