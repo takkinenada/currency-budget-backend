@@ -240,8 +240,8 @@
     function initApp() {
         const MIN_BUDGET_UAH = 15000;
         const MAX_BUDGET_UAH = 500000;
-        const SAFE_PSU_RATIO = 0.70; // Рекомендований безпечний запас навантаження БЖ (до 70%)
-        const WARN_PSU_RATIO = 0.85; // Критичний поріг навантаження БЖ (понад 85%)
+        const SAFE_PSU_RATIO = 0.70;
+        const WARN_PSU_RATIO = 0.85;
 
         const CURRENCY_SYMBOLS = {
             UAH: '₴',
@@ -480,7 +480,7 @@
 
                 /* === Блок сумісності та індикатора запасу БЖ на картці збірки === */
                 .build-card__compat-psu {
-                    margin: 12px 0 14px;
+                    margin: 12px 0 12px;
                     padding: 11px 12px;
                     border-radius: 12px;
                     border: 1px solid #282E3A;
@@ -609,6 +609,434 @@
                 }
                 [data-theme="light"] .psu-warning-box--danger {
                     color: #B91C1C;
+                }
+
+                /* === Блок прогнозу FPS у популярних іграх === */
+                .build-card__fps {
+                    margin: 0 0 14px;
+                    padding: 11px 12px;
+                    border-radius: 12px;
+                    border: 1px solid #282E3A;
+                    background: #1D222B;
+                }
+                [data-theme="light"] .build-card__fps {
+                    border-color: #E2E8F0;
+                    background: #F8FAFC;
+                }
+                .fps-box__head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-bottom: 10px;
+                }
+                .fps-box__title {
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: #939AA8;
+                }
+                [data-theme="light"] .fps-box__title {
+                    color: #475569;
+                }
+                .fps-res-tabs {
+                    display: inline-flex;
+                    padding: 2px;
+                    border-radius: 8px;
+                    border: 1px solid #282E3A;
+                    background: #161B22;
+                    gap: 2px;
+                }
+                [data-theme="light"] .fps-res-tabs {
+                    border-color: #CBD5E1;
+                    background: #FFFFFF;
+                }
+                .fps-res-btn {
+                    height: 22px;
+                    padding: 0 7px;
+                    border: none;
+                    border-radius: 6px;
+                    background: transparent;
+                    color: #939AA8;
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 11px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: background-color 0.15s, color 0.15s;
+                }
+                .fps-res-btn:hover {
+                    color: #F2F4F8;
+                }
+                [data-theme="light"] .fps-res-btn:hover {
+                    color: #0F172A;
+                }
+                .fps-res-btn.is-active,
+                [data-theme="light"] .fps-res-btn.is-active {
+                    background: #B6F24A;
+                    color: #0E1116;
+                }
+                .fps-games-list {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 7px;
+                }
+                .fps-game-row {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1.15fr) 1fr auto;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .fps-game-row.is-pinned .fps-game-name {
+                    color: #B6F24A;
+                }
+                [data-theme="light"] .fps-game-row.is-pinned .fps-game-name {
+                    color: #3D5E06;
+                }
+                .fps-game-name {
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #F2F4F8;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                [data-theme="light"] .fps-game-name {
+                    color: #0F172A;
+                }
+                .fps-game-track {
+                    height: 6px;
+                    border-radius: 999px;
+                    background: #282E3A;
+                    overflow: hidden;
+                }
+                [data-theme="light"] .fps-game-track {
+                    background: #E2E8F0;
+                }
+                .fps-game-fill {
+                    height: 100%;
+                    border-radius: 999px;
+                    background: #22C55E;
+                    transition: width 0.25s ease;
+                }
+                .fps-game-fill.is-mid {
+                    background: #F59E0B;
+                }
+                .fps-game-fill.is-low {
+                    background: #EF4444;
+                }
+                .fps-game-val {
+                    min-width: 58px;
+                    text-align: right;
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: #22C55E;
+                    white-space: nowrap;
+                }
+                [data-theme="light"] .fps-game-val {
+                    color: #15803D;
+                }
+                .fps-game-val.is-mid {
+                    color: #F59E0B;
+                }
+                [data-theme="light"] .fps-game-val.is-mid {
+                    color: #B45309;
+                }
+                .fps-game-val.is-low {
+                    color: #EF4444;
+                }
+                [data-theme="light"] .fps-game-val.is-low {
+                    color: #B91C1C;
+                }
+                .fps-box__footer {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-top: 9px;
+                    padding-top: 8px;
+                    border-top: 1px dashed rgba(148, 163, 184, 0.22);
+                }
+                .fps-box__note {
+                    font-size: 10px;
+                    color: #939AA8;
+                    line-height: 1.3;
+                }
+                .fps-compare-trigger-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    height: 26px;
+                    padding: 0 10px;
+                    border-radius: 7px;
+                    border: 1px solid #282E3A;
+                    background: #161B22;
+                    color: #F2F4F8;
+                    font-family: inherit;
+                    font-size: 11px;
+                    font-weight: 700;
+                    white-space: nowrap;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+                }
+                .fps-compare-trigger-btn:hover {
+                    border-color: #B6F24A;
+                    color: #B6F24A;
+                }
+                [data-theme="light"] .fps-compare-trigger-btn {
+                    border-color: #CBD5E1;
+                    background: #FFFFFF;
+                    color: #0F172A;
+                }
+                [data-theme="light"] .fps-compare-trigger-btn:hover {
+                    border-color: #65A30D;
+                    color: #3D5E06;
+                }
+
+                /* === Модальне вікно вибору гри та порівняння FPS === */
+                #fpsCompareModal .modal {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    max-width: 780px !important;
+                    overflow: hidden !important;
+                }
+                .fps-modal-controls {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                    padding: 10px 12px;
+                    margin-bottom: 12px;
+                    border-radius: 12px;
+                    border: 1px solid #282E3A;
+                    background: #161B22;
+                    flex-shrink: 0;
+                }
+                [data-theme="light"] .fps-modal-controls {
+                    border-color: #E2E8F0;
+                    background: #F8FAFC;
+                }
+                .fps-game-select-wrap {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    flex: 1 1 240px;
+                }
+                .fps-game-select-label {
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: #939AA8;
+                    white-space: nowrap;
+                }
+                .fps-game-select {
+                    width: 100%;
+                    height: 34px;
+                    padding: 0 10px;
+                    border-radius: 9px;
+                    border: 1px solid #282E3A;
+                    background: #1D222B;
+                    color: #F2F4F8;
+                    color-scheme: dark;
+                    font-family: inherit;
+                    font-size: 13px;
+                    font-weight: 600;
+                    outline: none;
+                    cursor: pointer;
+                }
+                .fps-game-select:focus {
+                    border-color: #B6F24A;
+                }
+                [data-theme="light"] .fps-game-select {
+                    border-color: #CBD5E1;
+                    background: #FFFFFF;
+                    color: #0F172A;
+                    color-scheme: light;
+                }
+                .fps-modal-body {
+                    flex: 1 1 auto;
+                    min-height: 0;
+                    overflow-y: auto;
+                    padding-right: 4px;
+                }
+                .fps-spotlight-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+                    gap: 10px;
+                    margin-bottom: 16px;
+                }
+                .fps-spotlight-card {
+                    padding: 12px;
+                    border-radius: 12px;
+                    border: 1px solid #282E3A;
+                    background: #1D222B;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                .fps-spotlight-card.is-best {
+                    border-color: rgba(182, 242, 74, 0.55);
+                    box-shadow: 0 0 0 1px rgba(182, 242, 74, 0.18);
+                }
+                [data-theme="light"] .fps-spotlight-card {
+                    border-color: #E2E8F0;
+                    background: #F8FAFC;
+                }
+                [data-theme="light"] .fps-spotlight-card.is-best {
+                    border-color: #65A30D;
+                }
+                .fps-spotlight-card__top {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 6px;
+                }
+                .fps-spotlight-winner {
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: #B6F24A;
+                }
+                [data-theme="light"] .fps-spotlight-winner {
+                    color: #3D5E06;
+                }
+                .fps-spotlight-title {
+                    font-size: 14px;
+                    font-weight: 700;
+                    color: #F2F4F8;
+                }
+                [data-theme="light"] .fps-spotlight-title {
+                    color: #0F172A;
+                }
+                .fps-spotlight-hw {
+                    font-size: 11px;
+                    color: #939AA8;
+                    line-height: 1.35;
+                }
+                .fps-spotlight-metric {
+                    display: flex;
+                    align-items: baseline;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .fps-spotlight-fps {
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 22px;
+                    font-weight: 800;
+                    color: #22C55E;
+                }
+                [data-theme="light"] .fps-spotlight-fps {
+                    color: #15803D;
+                }
+                .fps-spotlight-fps.is-mid {
+                    color: #F59E0B;
+                }
+                .fps-spotlight-fps.is-low {
+                    color: #EF4444;
+                }
+                .fps-spotlight-diff {
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: #939AA8;
+                }
+                .fps-spotlight-limit {
+                    font-size: 11px;
+                    color: #939AA8;
+                }
+                .fps-matrix-title {
+                    font-size: 13px;
+                    font-weight: 700;
+                    color: #F2F4F8;
+                    margin: 4px 0 8px;
+                }
+                [data-theme="light"] .fps-matrix-title {
+                    color: #0F172A;
+                }
+                .fps-matrix-table-wrap {
+                    border-radius: 12px;
+                    border: 1px solid #282E3A;
+                    overflow-x: auto;
+                }
+                [data-theme="light"] .fps-matrix-table-wrap {
+                    border-color: #E2E8F0;
+                }
+                .fps-matrix-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    font-size: 12px;
+                }
+                .fps-matrix-table th,
+                .fps-matrix-table td {
+                    padding: 8px 10px;
+                    border-bottom: 1px solid #282E3A;
+                    text-align: left;
+                }
+                .fps-matrix-table th:not(:first-child),
+                .fps-matrix-table td.fps-matrix-val {
+                    text-align: center;
+                }
+                .fps-matrix-table th .tag {
+                    white-space: nowrap;
+                }
+                [data-theme="light"] .fps-matrix-table th,
+                [data-theme="light"] .fps-matrix-table td {
+                    border-bottom-color: #E2E8F0;
+                }
+                .fps-matrix-table tr:last-child td {
+                    border-bottom: none;
+                }
+                .fps-matrix-table tr.is-active-game {
+                    background: rgba(182, 242, 74, 0.08);
+                }
+                .fps-matrix-table tr {
+                    cursor: pointer;
+                }
+                .fps-matrix-table tr:hover {
+                    background: rgba(148, 163, 184, 0.08);
+                }
+                .fps-matrix-genre {
+                    display: inline-block;
+                    margin-left: 6px;
+                    padding: 1px 6px;
+                    border-radius: 999px;
+                    background: rgba(148, 163, 184, 0.14);
+                    color: #939AA8;
+                    font-size: 10px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                }
+                .fps-matrix-val {
+                    font-family: 'JetBrains Mono', monospace;
+                    font-weight: 700;
+                    white-space: nowrap;
+                }
+                .fps-matrix-val.is-best {
+                    color: #B6F24A;
+                }
+                [data-theme="light"] .fps-matrix-val.is-best {
+                    color: #3D5E06;
+                }
+                
+                .cmp-game-select {
+                    max-width: 190px;
+                    height: 28px;
+                    padding: 0 8px;
+                    border-radius: 7px;
+                    border: 1px solid #282E3A;
+                    background: #1D222B;
+                    color: #F2F4F8;
+                    color-scheme: dark;
+                    font-family: inherit;
+                    font-size: 12px;
+                    font-weight: 600;
+                    outline: none;
+                    cursor: pointer;
+                }
+                [data-theme="light"] .cmp-game-select {
+                    border-color: #CBD5E1;
+                    background: #FFFFFF;
+                    color: #0F172A;
+                    color-scheme: light;
                 }
 
                 /* === Розрахунок зміни споживання / запасу БЖ у модалці «Замінити» === */
@@ -852,6 +1280,38 @@
                         flex-wrap: wrap;
                         gap: 8px;
                     }
+                    .fps-box__footer {
+                        flex-direction: column;
+                        align-items: stretch;
+                    }
+                    .fps-compare-trigger-btn {
+                        justify-content: center;
+                    }
+                    .fps-matrix-table th,
+                    .fps-matrix-table td {
+                        padding: 7px 4px;
+                        font-size: 11px;
+                    }
+                    .fps-matrix-table th .tag {
+                        font-size: 10px;
+                        padding: 3px 6px;
+                        line-height: 1.2;
+                    }
+                    .fps-matrix-table td:first-child {
+                        line-height: 1.25;
+                    }
+                    .fps-matrix-genre {
+                        display: block;
+                        margin-left: 0;
+                        margin-top: 2px;
+                        padding: 0;
+                        background: transparent;
+                        border-radius: 0;
+                        font-size: 10px;
+                    }
+                    .fps-matrix-val {
+                        font-size: 10.5px;
+                    }
                 }
                 @media (max-width: 480px) {
                     .scenario-section .brand-row {
@@ -881,6 +1341,8 @@
             currency: 'UAH',
             baseBudgetUah: 40000,
             scenario: 'GAMING',
+            fpsResolution: '1080p',
+            selectedFpsGame: 'cyberpunk',
             rates: {
                 UAH: 1,
                 USD: 41.5,
@@ -931,7 +1393,6 @@
         const replaceModalSubtitle = document.getElementById('replaceModalSubtitle');
         const replaceModalList = document.getElementById('replaceModalList');
 
-        // Попереднє завантаження курсів, промо-міток і довідника комплектуючих (для точних TDP/сокетів/форм-факторів)
         fetchRates();
         fetchPromoLabels();
         fetchComponentsCatalog();
@@ -1765,7 +2226,6 @@
             return s;
         }
 
-        /* === Визначення технічних характеристик (Сокет, DDR4/DDR5, Форм-фактор, TDP/БЖ) === */
         function extractPartHardwareSpecs(rawPart, rawCat) {
             const componentId = rawPart.componentId ?? rawPart.id ?? null;
             const name = String(rawPart.name || rawPart.componentName || '');
@@ -1776,7 +2236,6 @@
             const merged = { ...catalogItem, ...rawPart };
             const fullText = `${name} ${merged.specs || ''}`;
 
-            // Сокет
             const socketMatch = fullText.match(/\b(AM5|AM4|LGA\s?1851|LGA\s?1700|LGA\s?1200)\b/i);
             let socket = merged.socket || (socketMatch ? socketMatch[1].replace(/\s+/g, '').toUpperCase() : '');
             if (!socket && (rawCat === 'CPU' || rawCat === 'MOTHERBOARD')) {
@@ -1791,7 +2250,6 @@
                 }
             }
 
-            // Тип пам'яті (DDR4 / DDR5)
             const ramMatch = fullText.match(/\b(DDR5|DDR4)\b/i);
             let ramType = merged.ramType || merged.memoryType || (ramMatch ? ramMatch[1].toUpperCase() : '');
             if (!ramType && (rawCat === 'CPU' || rawCat === 'MOTHERBOARD')) {
@@ -1799,7 +2257,6 @@
                 else if (socket === 'AM4') ramType = 'DDR4';
             }
 
-            // Форм-фактор (ATX / Micro-ATX / Mini-ITX / E-ATX)
             const ffMatch = fullText.match(/\b(E-ATX|Micro-ATX|mATX|Mini-ITX|ITX|ATX)\b/i);
             let formFactor = merged.formFactor || (ffMatch ? ffMatch[1] : '');
             if (/micro-?atx|matx/i.test(formFactor)) formFactor = 'Micro-ATX';
@@ -1807,7 +2264,6 @@
             else if (/e-?atx/i.test(formFactor)) formFactor = 'E-ATX';
             else if (/atx/i.test(formFactor)) formFactor = 'ATX';
 
-            // Споживання (TDP) або потужність БЖ у Вт
             let wattage = Number(merged.wattage ?? merged.tdp ?? merged.powerWattage ?? 0);
             if (rawCat === 'PSU') {
                 if (!wattage) {
@@ -1822,10 +2278,10 @@
                 } else if (rawCat === 'GPU') {
                     wattage = /4090|5090/i.test(name) ? 450
                         : (/4080|5080|7900\s*XTX/i.test(name) ? 320
-                            : (/7900\s*XT|4070\s*Ti|5070\s*Ti/i.test(name) ? 285
-                                : (/4070|5070|7800\s*XT|7700\s*XT/i.test(name) ? 220
-                                    : (/4060\s*Ti|3060\s*Ti|6750|6700/i.test(name) ? 175
-                                        : (/4060|3060|7600|6650|6600/i.test(name) ? 135 : 115)))));
+                            : (/7900\s*XT|4070\s*Ti|5070\s*Ti|9070\s*XT/i.test(name) ? 285
+                                : (/4070|5070|9070|7800\s*XT|7700\s*XT/i.test(name) ? 220
+                                    : (/4060\s*Ti|5060\s*Ti|9060\s*XT|3060\s*Ti|6750|6700/i.test(name) ? 175
+                                        : (/4060|5060|3060|7600|6650|6600/i.test(name) ? 135 : 115)))));
                 } else if (rawCat === 'RAM') {
                     wattage = 10;
                 } else if (rawCat === 'STORAGE') {
@@ -1845,7 +2301,7 @@
 
         function evaluateBuildCompatAndPsu(partsList) {
             const byCat = {};
-            let totalConsumption = 20; // Базове живлення корпусних вентиляторів та периферії
+            let totalConsumption = 20;
             let psuWatts = 0;
 
             partsList.forEach((p) => {
@@ -2012,6 +2468,244 @@
             `;
         }
 
+        function renderBuildFpsHtml(partsList) {
+            if (!window.PCPickerFpsEngine || typeof window.PCPickerFpsEngine.calculate !== 'function') {
+                return '';
+            }
+
+            const activeRes = state.fpsResolution || '1080p';
+            const { games, allGames, balanceHint } = window.PCPickerFpsEngine.calculate(
+                partsList,
+                activeRes,
+                state.selectedFpsGame
+            );
+            const resolutions = ['1080p', '1440p', '4K'];
+            const totalGamesCount = Array.isArray(allGames) ? allGames.length : games.length;
+
+            return `
+                <div class="build-card__fps">
+                    <div class="fps-box__head">
+                        <span class="fps-box__title">Орієнтовний FPS (High)</span>
+                        <div class="fps-res-tabs" role="group" aria-label="Роздільна здатність екрана">
+                            ${resolutions.map((res) => `
+                                <button
+                                    type="button"
+                                    class="fps-res-btn ${res === activeRes ? 'is-active' : ''}"
+                                    data-fps-res="${res}"
+                                >${res}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="fps-games-list">
+                        ${games.map((g) => `
+                            <div class="fps-game-row ${g.isSelected ? 'is-pinned' : ''}">
+                                <span class="fps-game-name" title="${escapeHtml(g.name)}">${g.isSelected ? '★ ' : ''}${escapeHtml(g.name)}</span>
+                                <div class="fps-game-track">
+                                    <div class="fps-game-fill ${g.tierClass}" style="width: ${g.pct}%"></div>
+                                </div>
+                                <span class="fps-game-val ${g.tierClass}">~${g.fps} FPS</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="fps-box__footer">
+                    <button type="button" class="fps-compare-trigger-btn" data-open-fps-modal="true" style="width: 100%; justify-content: center;">
+                        Вибрати гру (${totalGamesCount})
+                    </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function ensureFpsCompareModal() {
+            let modal = document.getElementById('fpsCompareModal');
+            if (modal) return modal;
+
+            modal = document.createElement('div');
+            modal.id = 'fpsCompareModal';
+            modal.className = 'modal-backdrop';
+            modal.hidden = true;
+            modal.innerHTML = `
+                <div class="modal" role="dialog" aria-modal="true" aria-labelledby="fpsCompareModalTitle">
+                    <div class="modal__head" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+                        <div>
+                            <span class="tag tag--power">FPS Бенчмарк</span>
+                            <h3 class="modal__title" id="fpsCompareModalTitle" style="margin-top: 8px;">Вибір гри та порівняння FPS</h3>
+                            <p class="modal__subtitle" id="fpsCompareModalSubtitle" style="margin-top: 4px;">Оберіть гру, щоб закріпити її на картках і порівняти збірки</p>
+                        </div>
+                        <button type="button" class="modal__close" data-close-fps-modal aria-label="Закрити">✕</button>
+                    </div>
+                    <div class="fps-modal-controls">
+                        <div class="fps-game-select-wrap">
+                            <label for="fpsModalGameSelect" class="fps-game-select-label">Гра:</label>
+                            <select id="fpsModalGameSelect" class="fps-game-select"></select>
+                        </div>
+                        <div class="fps-res-tabs" role="group" aria-label="Роздільна здатність">
+                            <button type="button" class="fps-res-btn" data-modal-fps-res="1080p">1080p</button>
+                            <button type="button" class="fps-res-btn" data-modal-fps-res="1440p">1440p</button>
+                            <button type="button" class="fps-res-btn" data-modal-fps-res="4K">4K</button>
+                        </div>
+                    </div>
+                    <div class="fps-modal-body" id="fpsCompareModalBody"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal || e.target.closest('[data-close-fps-modal]')) {
+                    closeAllModals();
+                }
+            });
+
+            return modal;
+        }
+
+        function openFpsCompareModal() {
+            if (!window.PCPickerFpsEngine || state.lastBuilds.length === 0) return;
+
+            const modal = ensureFpsCompareModal();
+            const selectEl = document.getElementById('fpsModalGameSelect');
+            const bodyEl = document.getElementById('fpsCompareModalBody');
+            const gamesList = window.PCPickerFpsEngine.GAMES || [];
+
+            if (!gamesList.some((g) => g.key === state.selectedFpsGame) && gamesList[0]) {
+                state.selectedFpsGame = gamesList[0].key;
+            }
+
+            if (selectEl) {
+                selectEl.innerHTML = gamesList.map((g) => `
+                    <option value="${escapeHtml(g.key)}" ${g.key === state.selectedFpsGame ? 'selected' : ''}>
+                        ${escapeHtml(g.name)} (${escapeHtml(g.genre)})
+                    </option>
+                `).join('');
+
+                selectEl.onchange = () => {
+                    state.selectedFpsGame = selectEl.value;
+                    renderFpsModalContent();
+                    renderResults(state.lastBuilds, state.lastBudgetAmount, state.lastCurrency);
+                };
+            }
+
+            modal.querySelectorAll('[data-modal-fps-res]').forEach((btn) => {
+                btn.onclick = () => {
+                    const nextRes = btn.getAttribute('data-modal-fps-res');
+                    if (!nextRes) return;
+                    state.fpsResolution = nextRes;
+                    renderFpsModalContent();
+                    renderResults(state.lastBuilds, state.lastBudgetAmount, state.lastCurrency);
+                };
+            });
+
+            function renderFpsModalContent() {
+                const activeRes = state.fpsResolution || '1080p';
+                modal.querySelectorAll('[data-modal-fps-res]').forEach((btn) => {
+                    btn.classList.toggle('is-active', btn.getAttribute('data-modal-fps-res') === activeRes);
+                });
+
+                const buildsData = state.lastBuilds.map((b, idx) => {
+                    const meta = BUILD_META[idx] || BUILD_META[0];
+                    const parts = normalizeParts(b);
+                    const totalUah = Number(b.totalPriceUah ?? b.totalPrice ?? parts.reduce((s, p) => s + p.priceUah, 0));
+                    const totalDisplay = state.lastCurrency === 'UAH' ? totalUah : fromUah(totalUah, state.lastCurrency);
+                    return {
+                        meta,
+                        title: b.title || b.name || meta.defaultTitle,
+                        cpuName: parts.find((p) => p.rawCategory === 'CPU')?.name || '—',
+                        gpuName: parts.find((p) => p.rawCategory === 'GPU')?.name || '—',
+                        totalDisplay,
+                        parts
+                    };
+                });
+
+                const compared = window.PCPickerFpsEngine.compareBuilds(buildsData, state.selectedFpsGame, activeRes);
+                const selectedGameObj = gamesList.find((g) => g.key === state.selectedFpsGame) || gamesList[0];
+
+                const spotlightHtml = `
+                    <div class="fps-spotlight-grid">
+                        ${compared.map((item) => {
+                    const gd = item.gameData;
+                    const limitLabel = gd.limitedBy === 'CPU'
+                        ? `Упор у CPU (стеля ~${gd.cpuCap} FPS)`
+                        : (gd.limitedBy === 'GPU'
+                            ? `Упор у GPU (${gd.gpuFps} FPS)`
+                            : 'Збалансовано');
+                    const diffLabel = item.buildIndex === 0
+                        ? formatMoney(item.totalDisplay, state.lastCurrency)
+                        : `${item.diffPct >= 0 ? `+${item.diffPct}%` : `${item.diffPct}%`} • ${formatMoney(item.totalDisplay, state.lastCurrency)}`;
+
+                    return `
+                                <div class="fps-spotlight-card ${item.isBest ? 'is-best' : ''}">
+                                    <div class="fps-spotlight-card__top">
+                                        <span class="tag ${item.meta.tagClass}">${item.meta.tagText}</span>
+                                        ${item.isBest ? '<span class="fps-spotlight-winner">🏆 Найвищий FPS</span>' : ''}
+                                    </div>
+                                    <div class="fps-spotlight-title">${escapeHtml(item.title)}</div>
+                                    <div class="fps-spotlight-hw">${escapeHtml(item.gpuName)} + ${escapeHtml(item.cpuName)}</div>
+                                    <div class="fps-spotlight-metric">
+                                        <span class="fps-spotlight-fps ${gd.tierClass}">~${gd.fps} FPS</span>
+                                        <span class="fps-spotlight-diff">${escapeHtml(diffLabel)}</span>
+                                    </div>
+                                    <div class="fps-game-track">
+                                        <div class="fps-game-fill ${gd.tierClass}" style="width: ${gd.pct}%"></div>
+                                    </div>
+                                    <div class="fps-spotlight-limit">${escapeHtml(limitLabel)}</div>
+                                </div>
+                            `;
+                }).join('')}
+                    </div>
+                `;
+
+                const matrixHtml = `
+                    <div class="fps-matrix-title">Усі ігри в роздільній здатності ${escapeHtml(activeRes)} (натисніть на гру, щоб вибрати)</div>
+                    <div class="fps-matrix-table-wrap">
+                        <table class="fps-matrix-table">
+                            <thead>
+                                <tr>
+                                    <th>Гра</th>
+                                    ${compared.map((c) => `<th><span class="tag ${c.meta.tagClass}">${c.meta.shortTag}</span></th>`).join('')}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${gamesList.map((g, gIdx) => {
+                    const rowFps = compared.map((c) => c.allGames[gIdx]?.fps ?? 0);
+                    const rowMax = Math.max(...rowFps);
+                    const isRowSelected = g.key === selectedGameObj?.key;
+                    return `
+                                        <tr class="${isRowSelected ? 'is-active-game' : ''}" data-pick-matrix-game="${escapeHtml(g.key)}">
+                                            <td>
+                                                <strong>${isRowSelected ? '★ ' : ''}${escapeHtml(g.name)}</strong>
+                                                <span class="fps-matrix-genre">${escapeHtml(g.genre)}</span>
+                                            </td>
+                                            ${rowFps.map((val) => `
+                                                <td class="fps-matrix-val ${compared.length > 1 && val === rowMax ? 'is-best' : ''}">~${val} FPS</td>
+                                            `).join('')}
+                                        </tr>
+                                    `;
+                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                if (bodyEl) {
+                    bodyEl.innerHTML = spotlightHtml + matrixHtml;
+                    bodyEl.querySelectorAll('[data-pick-matrix-game]').forEach((row) => {
+                        row.addEventListener('click', () => {
+                            const pickedKey = row.getAttribute('data-pick-matrix-game');
+                            if (!pickedKey) return;
+                            state.selectedFpsGame = pickedKey;
+                            if (selectEl) selectEl.value = pickedKey;
+                            renderFpsModalContent();
+                            renderResults(state.lastBuilds, state.lastBudgetAmount, state.lastCurrency);
+                        });
+                    });
+                }
+            }
+
+            renderFpsModalContent();
+            modal.hidden = false;
+            lockBodyScroll();
+        }
+
         function renderResults(builds, budgetAmount, currency) {
             if (resultsTitle) {
                 const scenarioSuffix = SCENARIO_TITLES[state.lastScenario] ? ` · ${SCENARIO_TITLES[state.lastScenario]}` : '';
@@ -2097,6 +2791,7 @@
                             <h3 class="build-card__title">${escapeHtml(title)}</h3>
                             <div class="parts-list">${partsHtml}</div>
                             ${renderBuildCompatAndPsuHtml(compatInfo)}
+                            ${renderBuildFpsHtml(parts)}
                             <div class="build-card__footer">
                                 <div class="build-card__total-row">
                                     <span class="build-card__total-label">Разом</span>
@@ -2130,6 +2825,21 @@
                         const idx = Number(btn.getAttribute('data-copy-build'));
                         closeAllBuildMenus();
                         copyBuildToClipboard(idx);
+                    });
+                });
+
+                buildsGrid.querySelectorAll('[data-fps-res]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const nextRes = btn.getAttribute('data-fps-res');
+                        if (!nextRes || nextRes === state.fpsResolution) return;
+                        state.fpsResolution = nextRes;
+                        renderResults(state.lastBuilds, state.lastBudgetAmount, state.lastCurrency);
+                    });
+                });
+
+                buildsGrid.querySelectorAll('[data-open-fps-modal]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        openFpsCompareModal();
                     });
                 });
 
@@ -2308,7 +3018,6 @@
                             const inStock = alt.inStock !== undefined ? Boolean(alt.inStock) : (alt.in_stock !== undefined ? Boolean(alt.in_stock) : true);
                             const isCurrent = altId !== null && currentPart.componentId !== null && String(altId) === String(currentPart.componentId);
 
-                            // Аналіз сумісності (Сокет, DDR4/DDR5, Форм-фактор) та розрахунок зміни споживання / запасу БЖ
                             const altSpecs = extractPartHardwareSpecs(alt, currentPart.rawCategory);
                             const simulatedParts = parts.map((p, idx) => (idx === partIdx
                                     ? {
@@ -2572,6 +3281,13 @@
                 const cpuPart = findPart(['CPU']);
                 const gpuPart = findPart(['GPU']);
 
+                let selectedGameFps = null;
+                if (window.PCPickerFpsEngine && typeof window.PCPickerFpsEngine.calculate === 'function') {
+                    const calc = window.PCPickerFpsEngine.calculate(parts, state.fpsResolution, state.selectedFpsGame);
+                    const picked = calc.allGames.find((g) => g.key === state.selectedFpsGame) || calc.allGames[0];
+                    selectedGameFps = picked ? picked.fps : null;
+                }
+
                 return {
                     meta: BUILD_META[idx] || BUILD_META[0],
                     cpu: cpuPart?.name || '—',
@@ -2584,6 +3300,7 @@
                     gaming: initialScores.gaming,
                     work: initialScores.work,
                     tech: initialScores.tech,
+                    selectedGameFps,
                     totalDisplay,
                     remainingDisplay
                 };
@@ -2594,12 +3311,28 @@
             const maxGaming = Math.max(...normalized.map((n) => n.gaming));
             const maxWork = Math.max(...normalized.map((n) => n.work));
             const maxTech = Math.max(...normalized.map((n) => n.tech));
+            const maxSelectedFps = Math.max(...normalized.map((n) => Number(n.selectedGameFps || 0)));
             const minPrice = Math.min(...normalized.map((n) => n.totalDisplay));
             const maxRemain = Math.max(...normalized.map((n) => n.remainingDisplay));
+
+            const gamesList = window.PCPickerFpsEngine?.GAMES || [];
+            const gameSelectHtml = gamesList.length > 0
+                ? `<select class="cmp-game-select" data-cmp-game-select aria-label="Виберіть гру для порівняння FPS">
+                    ${gamesList.map((g) => `<option value="${escapeHtml(g.key)}" ${g.key === state.selectedFpsGame ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}
+                   </select>`
+                : 'FPS у грі';
 
             const desktopRows = [
                 { label: 'Процесор', values: normalized.map((n) => ({ text: n.cpu, best: maxCpuPrice > 0 && n.cpuPriceUah === maxCpuPrice })) },
                 { label: 'Відеокарта', values: normalized.map((n) => ({ text: n.gpu, best: maxGpuPrice > 0 && n.gpuPriceUah === maxGpuPrice })) },
+                ...(gamesList.length > 0 ? [{
+                    labelHtml: `<div style="display:flex;flex-direction:column;gap:4px;"><span>FPS (${escapeHtml(state.fpsResolution || '1080p')})</span>${gameSelectHtml}</div>`,
+                    label: `FPS (${state.fpsResolution || '1080p'})`,
+                    values: normalized.map((n) => ({
+                        text: n.selectedGameFps != null ? `~${n.selectedGameFps} FPS` : '—',
+                        best: maxSelectedFps > 0 && n.selectedGameFps === maxSelectedFps
+                    }))
+                }] : []),
                 { label: "Оперативна пам'ять", values: normalized.map((n) => ({ text: n.ram, best: /\b(32|64|128)\s*(гб|gb)\b/i.test(n.ram) })) },
                 { label: 'Накопичувач', values: normalized.map((n) => ({ text: n.storage, best: n.storage.includes('Gen4') || n.storage.includes('Gen5') })) },
                 { label: 'Блок живлення', values: normalized.map((n) => ({ text: n.psu, best: n.psu.includes('Gold') })) },
@@ -2621,7 +3354,7 @@
                     <tbody>
                         ${desktopRows.map((row) => `
                             <tr>
-                                <td>${row.label}</td>
+                                <td>${row.labelHtml || escapeHtml(row.label)}</td>
                                 ${row.values.map((v) => {
                 if (row.isScore) {
                     return `
@@ -2653,7 +3386,7 @@
                     </div>
                     ${desktopRows.filter((r) => r.label !== 'Накопичувач' && r.label !== 'Блок живлення' && r.label !== 'Залишок бюджету').map((row) => `
                         <div class="cmp-mobile__row">
-                            <div class="cmp-mobile__row-title">${row.label}</div>
+                            <div class="cmp-mobile__row-title">${row.labelHtml || escapeHtml(row.label)}</div>
                             <div class="cmp-mobile__cols">
                                 ${row.values.map((v) => {
                 if (row.isScore) {
@@ -2673,9 +3406,15 @@
             `;
 
             comparisonContainer.innerHTML = desktopHtml + mobileHtml;
+
+            comparisonContainer.querySelectorAll('[data-cmp-game-select]').forEach((sel) => {
+                sel.addEventListener('change', () => {
+                    state.selectedFpsGame = sel.value;
+                    renderResults(state.lastBuilds, state.lastBudgetAmount, state.lastCurrency);
+                });
+            });
         }
 
-        // Відкриття збереженої збірки з особистого кабінету у поточній вибраній валюті
         function openSavedBuildInConfigurator(savedBuild) {
             if (!savedBuild) return;
             const totalUah = Number(savedBuild.totalPrice ?? savedBuild.currentTotalPriceUah ?? savedBuild.savedTotalPriceUah) || 0;
