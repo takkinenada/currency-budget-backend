@@ -3,8 +3,10 @@
 
     /**
      * Налаштування мем-реклами PCPicker:
-     * 1) popup — спливаюче вікно по центру (1 раз за сесію)
-     * 2) inlineBanner — постійний горизонтальний банер під карткою вибору бюджету
+     * 1) popup         — спливаюче вікно по центру (1 раз за сесію)
+     * 2) inlineBanner  — горизонтальний банер під формою вибору бюджету
+     * 3) resultsBanner — горизонтальний банер між картками збірок та порівняльною таблицею
+     * 4) stickyBottom  — закріплений нижній банер-стікер поверх екрана
      */
     const PROMO_CONFIG = {
         popup: {
@@ -22,17 +24,40 @@
                     buttonText: "Зв'язок з командою",
                     action: 'CONTACT'
                 },
+                {
+                    image: '/img/meme-3.jpg',
+                    buttonText: "Зв'язок з командою",
+                    action: 'CONTACT'
+                }
             ]
         },
         inlineBanner: {
             enabled: true,
-            image: '/img/banner-wide.jpg', // Розмір 1200x280 px
-            action: 'CONTACT',              // 'CONTACT' або посилання типу 'https://t.me/...'
-            closable: true                  // Чи можна закрити хрестиком
+            images: ['/img/banner-wide.jpg'], // 1200×280 px (можна додати ще через кому)
+            action: 'CONTACT',
+            closable: true
+        },
+        resultsBanner: {
+            enabled: false,
+            images: ['/img/banner-results.jpg'], // 1200×280 px — показується між збірками і таблицею
+            action: 'CONTACT',
+            closable: true
+        },
+        stickyBottom: {
+            enabled: false,
+            delayMs: 2500,                      // З'являється через 2.5 сек після відкриття сайту
+            images: ['/img/banner-sticky.png'], // 728×90 або 1200×160 px
+            action: 'CONTACT',
+            closable: true
         }
     };
 
     const SESSION_KEY = 'pcpicker_promo_shown_v1';
+
+    function pickRandom(list) {
+        if (!Array.isArray(list) || list.length === 0) return null;
+        return list[Math.floor(Math.random() * list.length)];
+    }
 
     function injectPromoStyles() {
         if (document.getElementById('pcpPromoPopupStyles')) return;
@@ -47,8 +72,12 @@
                 from { opacity: 0; transform: scale(0.92) translateY(12px); }
                 to { opacity: 1; transform: scale(1) translateY(0); }
             }
+            @keyframes pcpStickySlideUp {
+                from { opacity: 0; transform: translate(-50%, 24px); }
+                to { opacity: 1; transform: translate(-50%, 0); }
+            }
 
-            /* === Спливаюче вікно === */
+            /* === 1. Спливаюче вікно по центру === */
             .pcp-promo-backdrop {
                 position: fixed;
                 inset: 0;
@@ -123,18 +152,18 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 6px;
-                height: 200px;
-                padding: 20px;
+                gap: 5px;
+                height: 180px;
+                padding: 16px;
                 text-align: center;
                 background: linear-gradient(135deg, #1D222B 0%, #11161F 100%);
                 color: #B6F24A;
                 font-weight: 700;
-                font-size: 14px;
+                font-size: 13px;
             }
             .pcp-promo-fallback small {
                 color: #939AA8;
-                font-size: 12px;
+                font-size: 11px;
                 font-weight: 500;
             }
             .pcp-promo-body {
@@ -161,19 +190,22 @@
             .pcp-promo-cta:active {
                 transform: scale(0.98);
             }
-            
-            /* === Горизонтальний «висячий» банер на сторінці === */
+
+            /* === 2 і 3. Горизонтальні банери на сторінці === */
             .pcp-inline-banner {
                 position: relative;
                 width: 100%;
                 max-width: 660px;
-                margin: 14px auto 4px;
+                margin: 16px auto 6px;
                 border-radius: 14px;
                 border: 1px solid #282E3A;
                 background: #161B22;
                 overflow: hidden;
                 cursor: pointer;
                 transition: border-color 0.2s ease, transform 0.2s ease;
+            }
+            .pcp-inline-banner--results {
+                margin: 22px auto 18px;
             }
             .pcp-inline-banner:hover {
                 border-color: #B6F24A;
@@ -218,7 +250,44 @@
                 border-color: #EF4444;
             }
             .pcp-inline-banner .pcp-promo-fallback {
-                height: 110px;
+                height: 105px;
+            }
+
+            /* === 4. Закріплений нижній банер-стікер === */
+            .pcp-sticky-banner {
+                position: fixed;
+                left: 50%;
+                bottom: 14px;
+                transform: translateX(-50%);
+                z-index: 950;
+                width: calc(100% - 24px);
+                max-width: 640px;
+                border-radius: 14px;
+                border: 1px solid #282E3A;
+                background: #161B22;
+                overflow: hidden;
+                box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+                cursor: pointer;
+                animation: pcpStickySlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+                transition: border-color 0.2s ease;
+            }
+            .pcp-sticky-banner:hover {
+                border-color: #B6F24A;
+            }
+            [data-theme="light"] .pcp-sticky-banner {
+                border-color: #CBD5E1;
+                background: #FFFFFF;
+                box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+            }
+            .pcp-sticky-banner-img {
+                display: block;
+                width: 100%;
+                height: auto;
+                max-height: 86px;
+                object-fit: cover;
+            }
+            .pcp-sticky-banner .pcp-promo-fallback {
+                height: 76px;
             }
 
             @media (max-width: 480px) {
@@ -230,8 +299,15 @@
                     max-height: 360px;
                 }
                 .pcp-inline-banner {
-                    border-radius: 14px;
+                    border-radius: 12px;
                     margin-top: 14px;
+                }
+                .pcp-sticky-banner {
+                    bottom: 10px;
+                    border-radius: 12px;
+                }
+                .pcp-sticky-banner-img {
+                    max-height: 68px;
                 }
             }
         `;
@@ -278,7 +354,7 @@
             } catch (e) {}
         }
 
-        const banner = cfg.banners[Math.floor(Math.random() * cfg.banners.length)];
+        const banner = pickRandom(cfg.banners);
         const backdrop = document.createElement('div');
         backdrop.className = 'pcp-promo-backdrop';
         backdrop.setAttribute('role', 'dialog');
@@ -342,20 +418,15 @@
         document.body.appendChild(backdrop);
     }
 
-    function renderInlineBanner() {
-        const cfg = PROMO_CONFIG.inlineBanner;
-        if (!cfg || !cfg.enabled || !cfg.image) return;
-
-        const anchor = document.getElementById('formCard');
-        if (!anchor || !anchor.parentNode) return;
-        if (document.getElementById('pcpInlinePromoBanner')) return;
+    function createHorizontalBanner({ id, extraClass, image, action, closable, fallbackTitle }) {
+        if (document.getElementById(id)) return null;
 
         const wrap = document.createElement('div');
-        wrap.id = 'pcpInlinePromoBanner';
-        wrap.className = 'pcp-inline-banner';
+        wrap.id = id;
+        wrap.className = `pcp-inline-banner ${extraClass || ''}`.trim();
         wrap.innerHTML = `
-            ${cfg.closable ? '<button type="button" class="pcp-inline-banner-close" aria-label="Сховати банер">✕</button>' : ''}
-            <img src="${escapeHtml(cfg.image)}" alt="Банер PCPicker" class="pcp-inline-banner-img">
+            ${closable ? '<button type="button" class="pcp-inline-banner-close" aria-label="Сховати банер">✕</button>' : ''}
+            <img src="${escapeHtml(image)}" alt="Банер PCPicker" class="pcp-inline-banner-img">
         `;
 
         const imgEl = wrap.querySelector('.pcp-inline-banner-img');
@@ -363,8 +434,87 @@
             imgEl.addEventListener('error', () => {
                 imgEl.outerHTML = `
                     <div class="pcp-promo-fallback">
-                        <span>📢 Горизонтальний мем-банер (1200×280 px)</span>
-                        <small>Закиньте картинку у static${escapeHtml(cfg.image)}</small>
+                        <span>${escapeHtml(fallbackTitle)}</span>
+                        <small>Закиньте картинку у static${escapeHtml(image)}</small>
+                    </div>
+                `;
+            }, { once: true });
+        }
+
+        wrap.addEventListener('click', (e) => {
+            if (e.target.closest('.pcp-inline-banner-close')) {
+                wrap.remove();
+                return;
+            }
+            handlePromoAction(action);
+        });
+
+        return wrap;
+    }
+
+    function renderInlineBanner() {
+        const cfg = PROMO_CONFIG.inlineBanner;
+        if (!cfg || !cfg.enabled) return;
+
+        const img = pickRandom(cfg.images);
+        const anchor = document.getElementById('formCard');
+        if (!img || !anchor || !anchor.parentNode) return;
+
+        const bannerEl = createHorizontalBanner({
+            id: 'pcpInlinePromoBanner',
+            image: img,
+            action: cfg.action,
+            closable: cfg.closable,
+            fallbackTitle: '📢 Банер під бюджетом (1200×280 px)'
+        });
+        if (bannerEl) {
+            anchor.insertAdjacentElement('afterend', bannerEl);
+        }
+    }
+
+    function renderResultsBanner() {
+        const cfg = PROMO_CONFIG.resultsBanner;
+        if (!cfg || !cfg.enabled) return;
+
+        const img = pickRandom(cfg.images);
+        const anchor = document.getElementById('buildsGrid');
+        if (!img || !anchor || !anchor.parentNode) return;
+
+        const bannerEl = createHorizontalBanner({
+            id: 'pcpResultsPromoBanner',
+            extraClass: 'pcp-inline-banner--results',
+            image: img,
+            action: cfg.action,
+            closable: cfg.closable,
+            fallbackTitle: '📢 Банер між збірками і таблицею (1200×280 px)'
+        });
+        if (bannerEl) {
+            anchor.insertAdjacentElement('afterend', bannerEl);
+        }
+    }
+
+    function renderStickyBottomBanner() {
+        const cfg = PROMO_CONFIG.stickyBottom;
+        if (!cfg || !cfg.enabled) return;
+
+        const img = pickRandom(cfg.images);
+        if (!img || document.getElementById('pcpStickyBottomBanner')) return;
+
+        const wrap = document.createElement('div');
+        wrap.id = 'pcpStickyBottomBanner';
+        wrap.className = 'pcp-sticky-banner';
+        wrap.innerHTML = `
+            ${cfg.closable ? '<button type="button" class="pcp-inline-banner-close" aria-label="Сховати нижній банер">✕</button>' : ''}
+            <img src="${escapeHtml(img)}" alt="Нижній банер PCPicker" class="pcp-sticky-banner-img">
+        `;
+
+        const imgEl = wrap.querySelector('.pcp-sticky-banner-img');
+        if (imgEl) {
+            imgEl.addEventListener('error', () => {
+                imgEl.outerHTML = `
+                    <div class="pcp-promo-fallback">
+                        <span>📌 Нижній банер-стікер (728×90 або 1200×160 px)</span>
+                        <small>Закиньте картинку у static${escapeHtml(img)}</small>
                     </div>
                 `;
             }, { once: true });
@@ -378,13 +528,16 @@
             handlePromoAction(cfg.action);
         });
 
-        anchor.insertAdjacentElement('afterend', wrap);
+        document.body.appendChild(wrap);
     }
 
     function init() {
         injectPromoStyles();
         renderInlineBanner();
+        renderResultsBanner();
+
         setTimeout(showPromoPopup, Math.max(0, Number(PROMO_CONFIG.popup?.delayMs) || 0));
+        setTimeout(renderStickyBottomBanner, Math.max(0, Number(PROMO_CONFIG.stickyBottom?.delayMs) || 0));
     }
 
     if (document.readyState === 'loading') {
