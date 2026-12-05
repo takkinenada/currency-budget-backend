@@ -44,7 +44,7 @@
             closable: false
         },
         stickyBottom: {
-            enabled: true,
+            enabled: false,
             delayMs: 2500,                      // З'являється через 2.5 сек після відкриття сайту
             images: ['/img/banner-sticky.png'], // 728×90 або 1200×160 px
             action: 'CONTACT',
