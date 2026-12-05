@@ -38,7 +38,7 @@
             closable: false
         },
         resultsBanner: {
-            enabled: true,
+            enabled: false,
             images: ['/img/banner-results.png'], // 1200×280 px — показується між збірками і таблицею
             action: 'CONTACT',
             closable: false
