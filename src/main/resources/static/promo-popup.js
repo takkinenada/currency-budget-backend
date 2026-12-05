@@ -35,20 +35,20 @@
             enabled: true,
             images: ['/img/banner-wide.jpg'], // 1200×280 px (можна додати ще через кому)
             action: 'CONTACT',
-            closable: true
+            closable: false
         },
         resultsBanner: {
-            enabled: false,
-            images: ['/img/banner-results.jpg'], // 1200×280 px — показується між збірками і таблицею
+            enabled: true,
+            images: ['/img/banner-results.png'], // 1200×280 px — показується між збірками і таблицею
             action: 'CONTACT',
-            closable: true
+            closable: false
         },
         stickyBottom: {
-            enabled: false,
+            enabled: true,
             delayMs: 2500,                      // З'являється через 2.5 сек після відкриття сайту
             images: ['/img/banner-sticky.png'], // 728×90 або 1200×160 px
             action: 'CONTACT',
-            closable: true
+            closable: false
         }
     };
 
