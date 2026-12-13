@@ -2,6 +2,7 @@ package com.example.budget.service.price;
 
 import com.example.budget.model.*;
 import com.example.budget.repository.ComponentOfferRepository;
+import com.example.budget.repository.ComponentPriceHistoryRepository;
 import com.example.budget.repository.PcComponentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,52 @@ class PriceSyncServiceTest {
     @Mock PcComponentRepository componentRepository;
     @Mock StorePriceClient rozetkaClient;
     @Mock StorePriceClient comfyClient;
+    @Mock ComponentPriceHistoryRepository priceHistoryRepository;
+
+    @Test
+    void recordsHistoryOnlyWhenPriceActuallyChangesAndNotDuplicatedToday() {
+        when(rozetkaClient.supportedStore()).thenReturn(StoreType.ROZETKA);
+
+        PcComponent gpu = new PcComponent(
+                ComponentType.GPU, "RTX 4060", "NVIDIA", new BigDecimal("14000"),
+                null, null, 115, null, 240, 75, 65, 80
+        );
+        org.springframework.test.util.ReflectionTestUtils.setField(gpu, "id", 10L);
+
+        ComponentOffer rozetka = new ComponentOffer(
+                gpu, StoreType.ROZETKA, "https://rozetka.com.ua/p123/", new BigDecimal("14000"), true
+        );
+        when(offerRepository.findAllWithComponent()).thenReturn(List.of(rozetka));
+
+        PriceSyncService service = new PriceSyncService(
+                offerRepository, componentRepository, priceHistoryRepository, List.of(rozetkaClient)
+        );
+
+        // 1. Ціна НЕ змінилася (14000 -> 14000) -> історія не пишеться (externalId спочатку null)
+        when(rozetkaClient.fetchOffer(eq("https://rozetka.com.ua/p123/"), isNull(), any(), any()))
+                .thenReturn(Optional.of(new StorePriceClient.ParsedOffer(
+                        new BigDecimal("14000.00"), true, "https://rozetka.com.ua/p123/", "123")));
+        service.syncAllPrices();
+        org.mockito.Mockito.verify(priceHistoryRepository, org.mockito.Mockito.never()).saveAll(any());
+
+        // 2. Ціна змінилася (14000 -> 13500), тепер externalId вже "123" -> записуємо в історію
+        when(rozetkaClient.fetchOffer(eq("https://rozetka.com.ua/p123/"), eq("123"), any(), any()))
+                .thenReturn(Optional.of(new StorePriceClient.ParsedOffer(
+                        new BigDecimal("13500"), true, "https://rozetka.com.ua/p123/", "123")));
+        when(priceHistoryRepository.existsByComponentIdAndRecordedDateAndPriceUah(eq(10L), any(), eq(new BigDecimal("13500"))))
+                .thenReturn(false);
+        service.syncAllPrices();
+        org.mockito.Mockito.verify(priceHistoryRepository, org.mockito.Mockito.times(1)).saveAll(any());
+
+        // 3. Знову змінилася на ціну, яка вже зафіксована сьогодні (14000) -> не дублюємо
+        when(rozetkaClient.fetchOffer(eq("https://rozetka.com.ua/p123/"), eq("123"), any(), any()))
+                .thenReturn(Optional.of(new StorePriceClient.ParsedOffer(
+                        new BigDecimal("14000"), true, "https://rozetka.com.ua/p123/", "123")));
+        when(priceHistoryRepository.existsByComponentIdAndRecordedDateAndPriceUah(eq(10L), any(), eq(new BigDecimal("14000"))))
+                .thenReturn(true);
+        service.syncAllPrices();
+        org.mockito.Mockito.verify(priceHistoryRepository, org.mockito.Mockito.times(1)).saveAll(any());
+    }
 
     @Test
     void switchesStoreToComfyWhenRozetkaOutOfStock() {

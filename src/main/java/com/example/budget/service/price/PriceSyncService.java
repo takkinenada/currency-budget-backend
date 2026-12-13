@@ -1,13 +1,15 @@
 package com.example.budget.service.price;
 
 import com.example.budget.model.ComponentOffer;
-import com.example.budget.model.ComponentType;
+import com.example.budget.model.ComponentPriceHistory;
 import com.example.budget.model.PcComponent;
 import com.example.budget.model.StoreType;
 import com.example.budget.repository.ComponentOfferRepository;
+import com.example.budget.repository.ComponentPriceHistoryRepository;
 import com.example.budget.repository.PcComponentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -23,36 +27,49 @@ import java.util.stream.Collectors;
 public class PriceSyncService {
 
     private static final Logger log = LoggerFactory.getLogger(PriceSyncService.class);
+    private static final ZoneId KYIV_ZONE = ZoneId.of("Europe/Kyiv");
 
     private final ComponentOfferRepository offerRepository;
     private final PcComponentRepository componentRepository;
+    private final ComponentPriceHistoryRepository priceHistoryRepository;
     private final Map<StoreType, StorePriceClient> clientsByStore;
 
     @Value("${prices.request-delay-ms:200}")
     private long requestDelayMs;
 
+    @Autowired
+    public PriceSyncService(
+            ComponentOfferRepository offerRepository,
+            PcComponentRepository componentRepository,
+            ComponentPriceHistoryRepository priceHistoryRepository,
+            List<StorePriceClient> clients
+    ) {
+        this.offerRepository = offerRepository;
+        this.componentRepository = componentRepository;
+        this.priceHistoryRepository = priceHistoryRepository;
+        this.clientsByStore = clients.stream()
+                .collect(Collectors.toMap(StorePriceClient::supportedStore, Function.identity()));
+    }
+
+    /** Конструктор для зворотної сумісності зі старими тестами. */
     public PriceSyncService(
             ComponentOfferRepository offerRepository,
             PcComponentRepository componentRepository,
             List<StorePriceClient> clients
     ) {
-        this.offerRepository = offerRepository;
-        this.componentRepository = componentRepository;
-        this.clientsByStore = clients.stream()
-                .collect(Collectors.toMap(StorePriceClient::supportedStore, Function.identity()));
+        this(offerRepository, componentRepository, null, clients);
     }
 
     @Scheduled(cron = "${prices.refresh-cron:0 0 */6 * * *}", zone = "Europe/Kyiv")
     @Transactional
     public SyncReport syncAllPrices() {
-        return syncPrices(0); // 0 = оновити всі за розкладом
+        return syncPrices(0);
     }
 
     @Transactional
     public SyncReport syncPrices(int limit) {
         List<ComponentOffer> allOffers = offerRepository.findAllWithComponent();
 
-        // Спочатку беремо ті, що ще ніколи не оновлювалися, потім найстаріші
         List<ComponentOffer> targetOffers = allOffers.stream()
                 .sorted(Comparator.comparing(
                         ComponentOffer::getLastCheckedAt,
@@ -101,7 +118,7 @@ public class PriceSyncService {
                         offer.getStoreName(), offer.getComponent().getName(), parsed.priceUah(), parsed.inStock());
             } else {
                 failed++;
-                offer.setLastCheckedAt(Instant.now()); // щоб наступного разу не застрягати на ньому
+                offer.setLastCheckedAt(Instant.now());
             }
 
             sleepQuietly(requestDelayMs);
@@ -139,7 +156,11 @@ public class PriceSyncService {
         Map<PcComponent, List<ComponentOffer>> byComponent = allOffers.stream()
                 .collect(Collectors.groupingBy(ComponentOffer::getComponent));
 
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(now, KYIV_ZONE);
         List<PcComponent> toSave = new ArrayList<>();
+        List<ComponentPriceHistory> historyToSave = new ArrayList<>();
+
         for (Map.Entry<PcComponent, List<ComponentOffer>> entry : byComponent.entrySet()) {
             PcComponent component = entry.getKey();
             List<ComponentOffer> componentOffers = entry.getValue();
@@ -150,17 +171,40 @@ public class PriceSyncService {
 
             if (bestAvailable.isPresent()) {
                 ComponentOffer best = bestAvailable.get();
+                BigDecimal oldPrice = component.getPriceUah();
+                BigDecimal newPrice = best.getPriceUah();
+
+                boolean priceChanged = newPrice != null
+                        && (oldPrice == null || oldPrice.compareTo(newPrice) != 0);
+
+                if (priceChanged && priceHistoryRepository != null && !alreadyRecordedToday(component, today, newPrice)) {
+                    historyToSave.add(new ComponentPriceHistory(component, newPrice, best.getStoreName(), now));
+                }
+
                 component.setInStock(true);
-                component.setPriceUah(best.getPriceUah());
+                component.setPriceUah(newPrice);
                 component.setShopUrl(best.getProductUrl());
                 component.setStoreName(best.getStoreName());
             } else {
                 component.setInStock(false);
             }
-            component.setPriceUpdatedAt(Instant.now());
+            component.setPriceUpdatedAt(now);
             toSave.add(component);
         }
+
         componentRepository.saveAll(toSave);
+        if (priceHistoryRepository != null && !historyToSave.isEmpty()) {
+            priceHistoryRepository.saveAll(historyToSave);
+        }
+    }
+
+    private boolean alreadyRecordedToday(PcComponent component, LocalDate today, BigDecimal priceUah) {
+        if (component.getId() == null) {
+            return false;
+        }
+        return priceHistoryRepository.existsByComponentIdAndRecordedDateAndPriceUah(
+                component.getId(), today, priceUah
+        );
     }
 
     private void sleepQuietly(long ms) {
