@@ -8,5 +8,6 @@ public enum ComponentType {
     GPU,
     SSD,
     PSU,
-    CASE
+    CASE,
 }
+
