@@ -5,6 +5,7 @@ import com.example.budget.model.ComponentOffer;
 import com.example.budget.model.PcComponent;
 import com.example.budget.repository.ComponentOfferRepository;
 import com.example.budget.repository.PcComponentRepository;
+import com.example.budget.service.price.PriceHistoryService;
 import com.example.budget.service.price.PriceSyncService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,17 +22,19 @@ public class PriceController {
     private final ComponentOfferRepository offerRepository;
     private final PcComponentRepository componentRepository;
     private final AnalogComponentService analogComponentService;
+    private final PriceHistoryService priceHistoryService;
 
     public PriceController(
             PriceSyncService priceSyncService,
             ComponentOfferRepository offerRepository,
             PcComponentRepository componentRepository,
-            AnalogComponentService analogComponentService
+            AnalogComponentService analogComponentService, PriceHistoryService priceHistoryService
     ) {
         this.priceSyncService = priceSyncService;
         this.offerRepository = offerRepository;
         this.componentRepository = componentRepository;
         this.analogComponentService = analogComponentService;
+        this.priceHistoryService = priceHistoryService;
     }
 
     /**
@@ -117,5 +120,20 @@ public class PriceController {
                     result.replacedComponentName()
             );
         }
+    }
+    /**
+     * Історія цін та аналітика за останні days (7 або 30 днів).
+     */
+    @GetMapping("/components/{id}/price-history")
+    public ResponseEntity<PriceHistoryService.PriceHistoryResponse> getPriceHistory(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "30") int days
+    ) {
+        if (days <= 0 || days > 365) {
+            return ResponseEntity.badRequest().build();
+        }
+        return priceHistoryService.getPriceHistory(id, days)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
