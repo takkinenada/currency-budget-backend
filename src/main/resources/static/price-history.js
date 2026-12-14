@@ -12,6 +12,18 @@
         return `${API_BASE_URL}${normalized}`;
     }
 
+    const CURRENCY_SYMBOLS = {
+        UAH: '₴',
+        USD: '$',
+        EUR: '€'
+    };
+
+    const FALLBACK_RATES = {
+        UAH: 1,
+        USD: 41.5,
+        EUR: 45.0
+    };
+
     const MONTHS_SHORT = ['СІЧ', 'ЛЮТ', 'БЕР', 'КВІ', 'ТРА', 'ЧЕР', 'ЛИП', 'СЕР', 'ВЕР', 'ЖОВ', 'ЛИС', 'ГРУ'];
     const MONTHS_GENITIVE = [
         'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
@@ -35,10 +47,12 @@
         requestSeq: 0,
         abortController: null,
         cache: new Map(),
+        pending: new Map(),
+        lastData: null,
         activePoints: [],
         activeCoords: [],
         activeIndex: -1,
-        maxPrice: 0
+        maxDisplayPrice: 0
     };
 
     let modalEl = null;
@@ -52,15 +66,52 @@
             .replace(/'/g, '&#39;');
     }
 
-    function formatPriceUah(val) {
-        const rounded = Math.round(Number(val) || 0);
-        return `${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0₴`;
+    function getCurrencyContext() {
+        if (window.PCPickerCurrency && typeof window.PCPickerCurrency.getContext === 'function') {
+            const ctx = window.PCPickerCurrency.getContext();
+            if (ctx && ctx.currency) {
+                return {
+                    currency: ctx.currency,
+                    symbol: CURRENCY_SYMBOLS[ctx.currency] || '₴',
+                    rates: { ...FALLBACK_RATES, ...(ctx.rates || {}) }
+                };
+            }
+        }
+        const activeBtn = document.querySelector('.currency-btn.is-active');
+        const currency = (activeBtn && activeBtn.getAttribute('data-currency')) || 'UAH';
+        return {
+            currency,
+            symbol: CURRENCY_SYMBOLS[currency] || '₴',
+            rates: { ...FALLBACK_RATES }
+        };
     }
 
-    function formatAxisNumber(val) {
+    function convertFromUah(amountUah, ctx) {
+        const val = Number(amountUah);
+        if (!Number.isFinite(val)) return 0;
+        const c = ctx || getCurrencyContext();
+        if (c.currency === 'UAH') return Math.round(val);
+        const rate = Number(c.rates[c.currency]) || FALLBACK_RATES[c.currency] || 41.5;
+        return Math.round(val / rate);
+    }
+
+    function formatConvertedPrice(amountUah, ctx) {
+        const c = ctx || getCurrencyContext();
+        const converted = convertFromUah(amountUah, c);
+        return `${converted.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0${c.symbol}`;
+    }
+
+    function formatDisplayNumber(val) {
         return Math.round(Number(val) || 0)
             .toString()
             .replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+    }
+
+    function formatPercent(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num) || Math.abs(num) < 0.05) return '0%';
+        const fixed = Math.abs(num) >= 10 ? num.toFixed(0) : num.toFixed(1).replace('.', ',');
+        return `${num > 0 ? '+' : ''}${fixed}%`;
     }
 
     function parseIsoDate(dateStr) {
@@ -101,6 +152,16 @@
         }
     }
 
+    function extractValidPoints(data) {
+        const rawPoints = Array.isArray(data && data.points) ? data.points : [];
+        return rawPoints
+            .map((p) => ({
+                date: String(p.date || ''),
+                priceUah: Number(p.priceUah ?? p.price ?? 0)
+            }))
+            .filter((p) => p.date && Number.isFinite(p.priceUah) && p.priceUah > 0);
+    }
+
     function ensureModal() {
         if (modalEl) return modalEl;
 
@@ -124,7 +185,10 @@
                         <button type="button" class="ph-period-btn" data-ph-days="7">7 днів</button>
                         <button type="button" class="ph-period-btn is-active" data-ph-days="30">30 днів</button>
                     </div>
-                    <span class="ph-period-note" id="phPeriodNote">Дані за останні 30 днів</span>
+                    <div class="ph-controls__right">
+                        <span class="ph-trend-pill" id="phTrendPill" hidden></span>
+                        <span class="ph-period-note" id="phPeriodNote">Дані за останні 30 днів</span>
+                    </div>
                 </div>
 
                 <div class="ph-stats-slot" id="phStatsSlot" hidden></div>
@@ -151,7 +215,7 @@
                 if ((nextDays === 7 || nextDays === 30) && nextDays !== state.days) {
                     state.days = nextDays;
                     updatePeriodControls();
-                    loadHistory();
+                    loadHistory(false);
                 }
                 return;
             }
@@ -183,7 +247,45 @@
         }
     }
 
+    function updateModalHeader(data) {
+        if (!modalEl) return;
+        const ctx = getCurrencyContext();
+        const titleEl = modalEl.querySelector('#phModalTitle');
+        const subtitleEl = modalEl.querySelector('#phModalSubtitle');
+
+        const displayName = (data && data.componentName) || state.componentName || 'Комплектуюча';
+        if (titleEl) titleEl.textContent = displayName;
+
+        if (subtitleEl) {
+            const metaParts = [];
+            if (state.categoryLabel) metaParts.push(state.categoryLabel);
+            if (state.storeName) metaParts.push(`Магазин: ${state.storeName}`);
+            const currentUah = Number(data && data.currentPriceUah);
+            if (Number.isFinite(currentUah) && currentUah > 0) {
+                metaParts.push(`Зараз: ${formatConvertedPrice(currentUah, ctx)}`);
+            } else if (metaParts.length === 0) {
+                metaParts.push('Ціна в магазинах');
+            }
+            subtitleEl.textContent = metaParts.join(' · ');
+        }
+    }
+
+    function clearStatsAndTrend() {
+        if (!modalEl) return;
+        const statsSlot = modalEl.querySelector('#phStatsSlot');
+        const trendPill = modalEl.querySelector('#phTrendPill');
+        if (statsSlot) {
+            statsSlot.innerHTML = '';
+            statsSlot.hidden = true;
+        }
+        if (trendPill) {
+            trendPill.textContent = '';
+            trendPill.hidden = true;
+        }
+    }
+
     function renderLoading() {
+        clearStatsAndTrend();
         const contentEl = modalEl && modalEl.querySelector('#phContent');
         if (!contentEl) return;
         contentEl.innerHTML = `
@@ -200,14 +302,20 @@
         `;
     }
 
-    function renderEmpty() {
+    function renderEmpty(pointsCount) {
+        clearStatsAndTrend();
         const contentEl = modalEl && modalEl.querySelector('#phContent');
         if (!contentEl) return;
+
+        const hintText = pointsCount === 1
+            ? 'Поки зафіксовано лише одну точку ціни. Щойно з’явиться більше оновлень із магазинів, тут відобразиться графік динаміки.'
+            : 'Щойно з’являться перші дані з магазинів, тут відобразиться графік зміни вартості.';
+
         contentEl.innerHTML = `
             <div class="ph-empty">
                 <div class="ph-empty__icon">${CHART_ICON_SVG}</div>
                 <div class="ph-empty__title">Історія цін ще формується</div>
-                <p class="ph-empty__text">Щойно з'являться перші дані з магазинів, тут відобразиться графік зміни вартості.</p>
+                <p class="ph-empty__text">${escapeHtml(hintText)}</p>
                 <span class="ph-empty__pill">
                     <span class="ph-empty__pill-dot" aria-hidden="true"></span>
                     <span>Перевірте трохи пізніше</span>
@@ -217,6 +325,7 @@
     }
 
     function renderError(message) {
+        clearStatsAndTrend();
         const contentEl = modalEl && modalEl.querySelector('#phContent');
         if (!contentEl) return;
         contentEl.innerHTML = `
@@ -229,7 +338,78 @@
         `;
     }
 
-    /* Плавна монотонна кубічна крива (без «викидів» вище максимуму чи нижче мінімуму) */
+    function renderSummaryStats(data, points, ctx) {
+        if (!modalEl) return;
+        const statsSlot = modalEl.querySelector('#phStatsSlot');
+        const trendPill = modalEl.querySelector('#phTrendPill');
+        if (!statsSlot) return;
+
+        const pricesUah = points.map((p) => p.priceUah);
+        const minUah = Number(data.minPrice ?? Math.min(...pricesUah));
+        const maxUah = Number(data.maxPrice ?? Math.max(...pricesUah));
+        const avgUah = Number(data.avgPrice ?? (pricesUah.reduce((a, b) => a + b, 0) / pricesUah.length));
+        const currentUah = Number(data.currentPriceUah ?? points[points.length - 1].priceUah);
+        const changePct = Number(data.changePercent ?? 0);
+        const isNearLowest = Boolean(data.isNearLowest);
+
+        if (trendPill) {
+            if (changePct <= -0.05) {
+                trendPill.className = 'ph-trend-pill ph-trend-pill--down';
+                trendPill.textContent = `↓ ${formatPercent(changePct)}`;
+            } else if (changePct >= 0.05) {
+                trendPill.className = 'ph-trend-pill ph-trend-pill--up';
+                trendPill.textContent = `↑ ${formatPercent(changePct)}`;
+            } else {
+                trendPill.className = 'ph-trend-pill ph-trend-pill--flat';
+                trendPill.textContent = '0% за період';
+            }
+            trendPill.hidden = false;
+        }
+
+        const minDeltaPct = avgUah > 0 ? ((minUah - avgUah) / avgUah) * 100 : 0;
+        const maxDeltaPct = avgUah > 0 ? ((maxUah - avgUah) / avgUah) * 100 : 0;
+
+        const minMetaText = isNearLowest
+            ? '✓ Вигідна ціна зараз'
+            : `${formatPercent(minDeltaPct)} до середньої`;
+        const minMetaClass = isNearLowest ? 'is-good' : (minDeltaPct < -0.5 ? 'is-good' : '');
+
+        const maxMetaText = maxUah > 0 && currentUah < maxUah
+            ? `${formatPercent(maxDeltaPct)} до середньої`
+            : 'Пік за період';
+
+        let changeMetaText = 'Без змін за період';
+        let changeMetaClass = '';
+        if (changePct <= -0.05) {
+            changeMetaText = `↓ ${formatPercent(changePct)} за ${state.days} дн.`;
+            changeMetaClass = 'is-good';
+        } else if (changePct >= 0.05) {
+            changeMetaText = `↑ ${formatPercent(changePct)} за ${state.days} дн.`;
+            changeMetaClass = 'is-warn';
+        }
+
+        statsSlot.innerHTML = `
+            <div class="ph-stats-grid">
+                <div class="ph-stat-card ${isNearLowest ? 'ph-stat-card--highlight' : ''}">
+                    <span class="ph-stat-card__label">Мінімум</span>
+                    <span class="ph-stat-card__value">${escapeHtml(formatConvertedPrice(minUah, ctx))}</span>
+                    <span class="ph-stat-card__meta ${minMetaClass}">${escapeHtml(minMetaText)}</span>
+                </div>
+                <div class="ph-stat-card">
+                    <span class="ph-stat-card__label">Максимум</span>
+                    <span class="ph-stat-card__value">${escapeHtml(formatConvertedPrice(maxUah, ctx))}</span>
+                    <span class="ph-stat-card__meta">${escapeHtml(maxMetaText)}</span>
+                </div>
+                <div class="ph-stat-card">
+                    <span class="ph-stat-card__label">Середня</span>
+                    <span class="ph-stat-card__value">${escapeHtml(formatConvertedPrice(avgUah, ctx))}</span>
+                    <span class="ph-stat-card__meta ${changeMetaClass}">${escapeHtml(changeMetaText)}</span>
+                </div>
+            </div>
+        `;
+        statsSlot.hidden = false;
+    }
+
     function buildSmoothPath(coords) {
         if (coords.length === 0) return '';
         if (coords.length === 1) {
@@ -255,11 +435,7 @@
         tangents[n - 1] = m[n - 2];
 
         for (let i = 1; i < n - 1; i++) {
-            if (m[i - 1] * m[i] <= 0) {
-                tangents[i] = 0;
-            } else {
-                tangents[i] = (m[i - 1] + m[i]) / 2;
-            }
+            tangents[i] = (m[i - 1] * m[i] <= 0) ? 0 : (m[i - 1] + m[i]) / 2;
         }
 
         for (let i = 0; i < n - 1; i++) {
@@ -292,22 +468,30 @@
         return d;
     }
 
-    function renderChart(data) {
-        const contentEl = modalEl && modalEl.querySelector('#phContent');
-        if (!contentEl) return;
+    function renderHistoryView(data) {
+        if (!modalEl || !data) return;
 
-        const rawPoints = Array.isArray(data.points) ? data.points : [];
-        const points = rawPoints
-            .map((p) => ({
-                date: String(p.date || ''),
-                priceUah: Number(p.priceUah ?? p.price ?? 0)
-            }))
-            .filter((p) => p.date && Number.isFinite(p.priceUah) && p.priceUah > 0);
+        const ctx = getCurrencyContext();
+        updateModalHeader(data);
 
-        if (points.length === 0) {
-            renderEmpty();
+        const points = extractValidPoints(data);
+
+        /* Недостатньо даних для побудови графіка (0 або 1 точка) */
+        if (points.length < 2) {
+            renderEmpty(points.length);
             return;
         }
+
+        renderSummaryStats(data, points, ctx);
+
+        const contentEl = modalEl.querySelector('#phContent');
+        if (!contentEl) return;
+
+        const convertedPoints = points.map((p) => ({
+            date: p.date,
+            priceUah: p.priceUah,
+            displayPrice: convertFromUah(p.priceUah, ctx)
+        }));
 
         const W = 600;
         const H = 235;
@@ -315,27 +499,27 @@
         const plotW = W - pad.left - pad.right;
         const plotH = H - pad.top - pad.bottom;
 
-        const prices = points.map((p) => p.priceUah);
-        const rawMin = Math.min(...prices);
-        const rawMax = Math.max(...prices);
+        const values = convertedPoints.map((p) => p.displayPrice);
+        const rawMin = Math.min(...values);
+        const rawMax = Math.max(...values);
         const spread = rawMax - rawMin;
 
-        const yPadding = spread > 0 ? Math.max(spread * 0.14, 50) : Math.max(rawMax * 0.05, 100);
+        const minPad = ctx.currency === 'UAH' ? 50 : 2;
+        const flatPad = ctx.currency === 'UAH' ? 100 : 5;
+        const yPadding = spread > 0 ? Math.max(spread * 0.14, minPad) : Math.max(rawMax * 0.05, flatPad);
         const yMin = Math.max(0, rawMin - yPadding);
         const yMax = rawMax + yPadding;
         const yRange = Math.max(1, yMax - yMin);
 
-        const coords = points.map((p, idx) => {
-            const x = points.length === 1
-                ? pad.left + plotW / 2
-                : pad.left + (idx / (points.length - 1)) * plotW;
-            const y = pad.top + (1 - (p.priceUah - yMin) / yRange) * plotH;
-            return { x, y, date: p.date, priceUah: p.priceUah };
+        const coords = convertedPoints.map((p, idx) => {
+            const x = pad.left + (idx / (convertedPoints.length - 1)) * plotW;
+            const y = pad.top + (1 - (p.displayPrice - yMin) / yRange) * plotH;
+            return { x, y, date: p.date, priceUah: p.priceUah, displayPrice: p.displayPrice };
         });
 
-        state.activePoints = points;
+        state.activePoints = convertedPoints;
         state.activeCoords = coords;
-        state.maxPrice = rawMax;
+        state.maxDisplayPrice = rawMax;
         state.activeIndex = -1;
 
         const yTicksCount = 4;
@@ -346,50 +530,37 @@
             const val = yMax - ratio * yRange;
             yGridLines.push(`
                 <line class="ph-grid-line" x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}"></line>
-                <text class="ph-axis-label" x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end">${formatAxisNumber(val)}</text>
+                <text class="ph-axis-label" x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end">${formatDisplayNumber(val)}</text>
             `);
         }
 
         const xLabelIndexes = [];
-        if (points.length === 1) {
-            xLabelIndexes.push(0);
-        } else {
-            const desiredTicks = Math.min(5, points.length);
-            for (let i = 0; i < desiredTicks; i++) {
-                const idx = Math.round((i / (desiredTicks - 1)) * (points.length - 1));
-                if (!xLabelIndexes.includes(idx)) xLabelIndexes.push(idx);
-            }
+        const desiredTicks = Math.min(5, convertedPoints.length);
+        for (let i = 0; i < desiredTicks; i++) {
+            const idx = Math.round((i / (desiredTicks - 1)) * (convertedPoints.length - 1));
+            if (!xLabelIndexes.includes(idx)) xLabelIndexes.push(idx);
         }
 
         const xLabels = xLabelIndexes.map((idx, pos) => {
-            const anchor = points.length === 1
-                ? 'middle'
-                : (pos === 0 ? 'start' : (pos === xLabelIndexes.length - 1 ? 'end' : 'middle'));
+            const anchor = pos === 0 ? 'start' : (pos === xLabelIndexes.length - 1 ? 'end' : 'middle');
             return `
                 <text class="ph-axis-label" x="${coords[idx].x.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}">
-                    ${escapeHtml(formatShortDate(points[idx].date))}
+                    ${escapeHtml(formatShortDate(convertedPoints[idx].date))}
                 </text>
             `;
         });
 
         const linePath = buildSmoothPath(coords);
         const baselineY = (pad.top + plotH).toFixed(2);
-        const areaPath = points.length > 1
-            ? `${linePath} L ${coords[coords.length - 1].x.toFixed(2)} ${baselineY} L ${coords[0].x.toFixed(2)} ${baselineY} Z`
-            : '';
-
-        const singlePointFallbackLine = points.length === 1
-            ? `<line class="ph-line-path" x1="${pad.left}" y1="${coords[0].y.toFixed(2)}" x2="${W - pad.right}" y2="${coords[0].y.toFixed(2)}" stroke-dasharray="6 5"></line>`
-            : '';
-
-        const gradId = `phAreaGrad_${state.requestSeq}`;
+        const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(2)} ${baselineY} L ${coords[0].x.toFixed(2)} ${baselineY} Z`;
+        const gradId = `phAreaGrad_${++state.requestSeq}`;
 
         contentEl.innerHTML = `
             <div class="ph-chart-card">
                 <div class="ph-chart-card__head">
                     <div>
                         <div class="ph-chart-card__title">Зміна вартості</div>
-                        <div class="ph-chart-card__unit">Ціна, ₴</div>
+                        <div class="ph-chart-card__unit">Ціна, ${escapeHtml(ctx.symbol)}</div>
                     </div>
                     <div class="ph-chart-legend">
                         <span class="ph-chart-legend__dot" aria-hidden="true"></span>
@@ -408,9 +579,8 @@
 
                         ${yGridLines.join('')}
                         ${xLabels.join('')}
-                        ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})"></path>` : ''}
-                        ${singlePointFallbackLine}
-                        ${points.length > 1 ? `<path class="ph-line-path" d="${linePath}"></path>` : ''}
+                        <path d="${areaPath}" fill="url(#${gradId})"></path>
+                        <path class="ph-line-path" d="${linePath}"></path>
 
                         <line class="ph-hover-guide" id="phHoverGuide" x1="0" y1="${pad.top}" x2="0" y2="${pad.top + plotH}" visibility="hidden"></line>
                         <circle class="ph-active-dot-outer" id="phDotOuter" cx="0" cy="0" r="9" visibility="hidden"></circle>
@@ -428,14 +598,10 @@
             </div>
         `;
 
-        bindChartInteraction(W, H);
-
-        if (points.length === 1) {
-            showPointAtIndex(0, W, H);
-        }
+        bindChartInteraction(W, H, ctx);
     }
 
-    function showPointAtIndex(idx, viewW, viewH) {
+    function showPointAtIndex(idx, viewW, viewH, ctx) {
         const stage = modalEl && modalEl.querySelector('#phChartStage');
         const guide = modalEl && modalEl.querySelector('#phHoverGuide');
         const dotOuter = modalEl && modalEl.querySelector('#phDotOuter');
@@ -463,18 +629,16 @@
         dotInner.setAttribute('visibility', 'visible');
 
         if (dateEl) dateEl.textContent = formatFullDate(pt.date);
-        if (priceEl) priceEl.textContent = formatPriceUah(pt.priceUah);
+        if (priceEl) priceEl.textContent = `${formatDisplayNumber(pt.displayPrice)}\u00A0${ctx.symbol}`;
 
         if (diffEl) {
-            if (state.maxPrice > 0 && pt.priceUah < state.maxPrice) {
-                const pct = ((pt.priceUah - state.maxPrice) / state.maxPrice) * 100;
-                diffEl.textContent = `${pct.toFixed(1)}% від максимуму`;
-                diffEl.hidden = false;
-            } else if (state.activeCoords.length > 1) {
-                diffEl.textContent = 'Максимум за період';
+            if (state.maxDisplayPrice > 0 && pt.displayPrice < state.maxDisplayPrice) {
+                const pct = ((pt.displayPrice - state.maxDisplayPrice) / state.maxDisplayPrice) * 100;
+                diffEl.textContent = `${pct.toFixed(1).replace('.', ',')}% від максимуму`;
                 diffEl.hidden = false;
             } else {
-                diffEl.hidden = true;
+                diffEl.textContent = 'Максимум за період';
+                diffEl.hidden = false;
             }
         }
 
@@ -497,7 +661,7 @@
     }
 
     function hideTooltip() {
-        if (!modalEl || state.activeCoords.length <= 1) return;
+        if (!modalEl) return;
         const guide = modalEl.querySelector('#phHoverGuide');
         const dotOuter = modalEl.querySelector('#phDotOuter');
         const dotInner = modalEl.querySelector('#phDotInner');
@@ -510,7 +674,7 @@
         state.activeIndex = -1;
     }
 
-    function bindChartInteraction(viewW, viewH) {
+    function bindChartInteraction(viewW, viewH, ctx) {
         const svg = modalEl && modalEl.querySelector('#phChartSvg');
         const overlay = modalEl && modalEl.querySelector('#phHitOverlay');
         if (!svg || !overlay) return;
@@ -535,7 +699,7 @@
         function handlePointer(clientX) {
             const idx = findNearestIndex(clientX);
             if (idx >= 0) {
-                showPointAtIndex(idx, viewW, viewH);
+                showPointAtIndex(idx, viewW, viewH, ctx);
             }
         }
 
@@ -556,6 +720,47 @@
         }, { passive: true });
     }
 
+    async function fetchHistoryData(componentId, days, options) {
+        const forceRefresh = Boolean(options && options.forceRefresh);
+        const signal = options && options.signal;
+        const cacheKey = `${componentId}:${days}`;
+
+        if (!forceRefresh && state.cache.has(cacheKey)) {
+            return state.cache.get(cacheKey);
+        }
+
+        if (!forceRefresh && !signal && state.pending.has(cacheKey)) {
+            return state.pending.get(cacheKey);
+        }
+
+        const url = apiUrl(`/api/components/${encodeURIComponent(componentId)}/price-history?days=${encodeURIComponent(days)}`);
+        const reqPromise = fetch(url, signal ? { signal } : undefined)
+            .then(async (response) => {
+                if (response.status === 404) {
+                    const err = new Error('NOT_FOUND');
+                    err.status = 404;
+                    throw err;
+                }
+                if (!response.ok) {
+                    const err = new Error(`HTTP ${response.status}`);
+                    err.status = response.status;
+                    throw err;
+                }
+                const data = await response.json();
+                state.cache.set(cacheKey, data);
+                return data;
+            })
+            .finally(() => {
+                state.pending.delete(cacheKey);
+            });
+
+        if (!signal) {
+            state.pending.set(cacheKey, reqPromise);
+        }
+
+        return reqPromise;
+    }
+
     async function loadHistory(forceRefresh) {
         const componentId = state.componentId;
         const days = state.days;
@@ -564,8 +769,8 @@
         const cacheKey = `${componentId}:${days}`;
         if (!forceRefresh && state.cache.has(cacheKey)) {
             const cached = state.cache.get(cacheKey);
-            applyResponseMeta(cached);
-            renderChart(cached);
+            state.lastData = cached;
+            renderHistoryView(cached);
             return;
         }
 
@@ -576,42 +781,100 @@
         state.abortController = controller;
         const seq = ++state.requestSeq;
 
+        state.lastData = null;
         renderLoading();
 
         try {
-            const url = apiUrl(`/api/components/${encodeURIComponent(componentId)}/price-history?days=${encodeURIComponent(days)}`);
-            const response = await fetch(url, { signal: controller.signal });
-
+            const data = await fetchHistoryData(componentId, days, {
+                forceRefresh,
+                signal: controller.signal
+            });
             if (seq !== state.requestSeq) return;
-
-            if (response.status === 404) {
-                renderError('Комплектуючу не знайдено в базі даних.');
-                return;
-            }
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            const data = await response.json();
-            if (seq !== state.requestSeq) return;
-
-            state.cache.set(cacheKey, data);
-            applyResponseMeta(data);
-            renderChart(data);
+            state.lastData = data;
+            renderHistoryView(data);
         } catch (err) {
             if (err && err.name === 'AbortError') return;
             if (seq !== state.requestSeq) return;
+            if (err && err.status === 404) {
+                renderError('Комплектуючу не знайдено в базі даних.');
+                return;
+            }
             console.error('Помилка завантаження історії цін:', err);
             renderError('Не вдалося отримати дані від сервера. Перевірте з’єднання.');
         }
     }
 
-    function applyResponseMeta(data) {
-        if (!modalEl || !data) return;
-        const titleEl = modalEl.querySelector('#phModalTitle');
-        if (titleEl && data.componentName) {
-            titleEl.textContent = data.componentName;
+    /* Підтягування компактних бейджів вигідної ціни (isNearLowest) у картки збірок */
+    function renderBadgeSlot(slotEl, data) {
+        if (!slotEl || !data) return;
+
+        const points = extractValidPoints(data);
+        if (points.length < 2 || !data.isNearLowest) {
+            slotEl.innerHTML = '';
+            slotEl.hidden = true;
+            return;
         }
+
+        const changePct = Number(data.changePercent ?? 0);
+        const componentId = slotEl.getAttribute('data-price-history-badge-slot') || '';
+        const name = slotEl.getAttribute('data-part-name') || data.componentName || '';
+        const cat = slotEl.getAttribute('data-part-cat') || '';
+        const store = slotEl.getAttribute('data-part-store') || '';
+
+        const commonAttrs = `
+            type="button"
+            data-price-history-id="${escapeHtml(componentId)}"
+            data-price-history-name="${escapeHtml(name)}"
+            data-price-history-cat="${escapeHtml(cat)}"
+            data-price-history-store="${escapeHtml(store)}"
+            title="Вигідна ціна — відкрити графік за 30 днів"
+        `;
+
+        const pills = [];
+        if (Number.isFinite(changePct) && changePct <= -1) {
+            const roundedDrop = Math.round(changePct);
+            pills.push(`
+                <button ${commonAttrs} class="ph-deal-badge ph-deal-badge--drop">
+                    ↓ ${roundedDrop}%
+                </button>
+            `);
+        }
+
+        pills.push(`
+            <button ${commonAttrs} class="ph-deal-badge ph-deal-badge--min">
+                <span class="ph-deal-badge--min-dot" aria-hidden="true"></span>
+                <span>Мін. за 30 днів</span>
+            </button>
+        `);
+
+        slotEl.innerHTML = pills.join('');
+        slotEl.hidden = false;
+    }
+
+    function hydrateBuildBadges(rootEl) {
+        const container = rootEl || document;
+        const slots = Array.from(container.querySelectorAll('[data-price-history-badge-slot]'));
+        if (slots.length === 0) return;
+
+        const byComponentId = new Map();
+        slots.forEach((slot) => {
+            const id = slot.getAttribute('data-price-history-badge-slot');
+            if (!id) return;
+            if (!byComponentId.has(id)) byComponentId.set(id, []);
+            byComponentId.get(id).push(slot);
+        });
+
+        byComponentId.forEach((targetSlots, componentId) => {
+            fetchHistoryData(componentId, 30, { forceRefresh: false })
+                .then((data) => {
+                    targetSlots.forEach((slot) => {
+                        if (slot.isConnected) {
+                            renderBadgeSlot(slot, data);
+                        }
+                    });
+                })
+                .catch(() => {});
+        });
     }
 
     function open(options) {
@@ -625,15 +888,9 @@
         state.categoryLabel = options.categoryLabel || '';
         state.storeName = options.storeName || '';
         state.days = options.days === 7 ? 7 : 30;
+        state.lastData = null;
 
-        const titleEl = modalEl.querySelector('#phModalTitle');
-        const subtitleEl = modalEl.querySelector('#phModalSubtitle');
-        if (titleEl) titleEl.textContent = state.componentName;
-        if (subtitleEl) {
-            const metaParts = [state.categoryLabel, state.storeName ? `Магазин: ${state.storeName}` : 'Ціна в магазинах'].filter(Boolean);
-            subtitleEl.textContent = metaParts.join(' · ');
-        }
-
+        updateModalHeader(null);
         updatePeriodControls();
         modalEl.hidden = false;
         lockScroll();
@@ -651,7 +908,14 @@
         unlockScroll();
     }
 
-    /* Делегування кліку по кнопці-іконці графіка у картках збірки */
+    /* Автоперерахунок графіка та статистики при зміні активної валюти сайту */
+    window.addEventListener('pcpicker:currency-changed', () => {
+        if (state.isOpen && state.lastData) {
+            renderHistoryView(state.lastData);
+        }
+    });
+
+    /* Делегування кліку по кнопці-іконці або бейджу вигідної ціни */
     document.addEventListener('click', (e) => {
         const trigger = e.target.closest('[data-price-history-id]');
         if (!trigger) return;
@@ -670,6 +934,7 @@
     window.PriceHistoryModal = {
         open,
         close,
+        hydrateBuildBadges,
         CHART_ICON_SVG
     };
 })();

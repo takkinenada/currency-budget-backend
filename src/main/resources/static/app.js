@@ -1393,6 +1393,24 @@
         const replaceModalSubtitle = document.getElementById('replaceModalSubtitle');
         const replaceModalList = document.getElementById('replaceModalList');
 
+        function notifyCurrencyChanged() {
+            window.dispatchEvent(new CustomEvent('pcpicker:currency-changed', {
+                detail: {
+                    currency: state.currency,
+                    rates: { ...state.rates }
+                }
+            }));
+        }
+
+        window.PCPickerCurrency = {
+            getContext() {
+                return {
+                    currency: state.currency,
+                    rates: { ...state.rates }
+                };
+            }
+        };
+
         fetchRates();
         fetchPromoLabels();
         fetchComponentsCatalog();
@@ -1418,6 +1436,7 @@
                     }
                 }
                 updateBudgetHint();
+                notifyCurrencyChanged();
             } catch (e) {}
         }
 
@@ -1685,6 +1704,7 @@
 
                 clearBudgetError();
                 updateBudgetHint();
+                notifyCurrencyChanged();
 
                 if (state.hasGenerated && state.lastBuilds.length > 0) {
                     state.lastCurrency = nextCurrency;
@@ -2733,12 +2753,22 @@
                             <div class="part-row__left">
                                 <span class="part-row__icon" aria-hidden="true">${getCategoryIconSvg(part.rawCategory)}</span>
                                 <div class="part-row__info">
-                                    <div class="part-row__meta">
-                                        <span class="part-row__cat">${escapeHtml(part.categoryLabel)}</span>
-                                        ${part.sponsored ? `<span class="promo-badge">${escapeHtml(part.promoLabel)}</span>` : ''}
-                                    </div>
-                                    <div class="part-row__name" title="${escapeHtml(part.name)}">${escapeHtml(part.name)}</div>
-                                </div>
+                                 <div class="part-row__meta">
+                                     <span class="part-row__cat">${escapeHtml(part.categoryLabel)}</span>
+                                     ${part.sponsored ? `<span class="promo-badge">${escapeHtml(part.promoLabel)}</span>` : ''}
+                                 </div>
+                                 <div class="part-row__name" title="${escapeHtml(part.name)}">${escapeHtml(part.name)}</div>
+                                 ${part.componentId !== null ? `
+                                     <div
+                                         class="part-row__trend-row"
+                                         data-price-history-badge-slot="${escapeHtml(part.componentId)}"
+                                         data-part-name="${escapeHtml(part.name)}"
+                                         data-part-cat="${escapeHtml(part.categoryLabel)}"
+                                         data-part-store="${escapeHtml(part.storeName)}"
+                                         hidden
+                                     ></div>
+                                 ` : ''}
+                             </div>
                             </div>
                             <div class="part-row__right">
                                 <span class="part-row__price">${formatMoney(part.displayPrice, currency)}</span>
@@ -2897,6 +2927,10 @@
                         }, btn);
                     });
                 });
+            }
+
+            if (window.PriceHistoryModal && typeof window.PriceHistoryModal.hydrateBuildBadges === 'function') {
+                window.PriceHistoryModal.hydrateBuildBadges(buildsGrid);
             }
 
             renderComparison(builds, budgetAmount, currency);
