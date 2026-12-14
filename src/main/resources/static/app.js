@@ -2742,14 +2742,33 @@
                             </div>
                             <div class="part-row__right">
                                 <span class="part-row__price">${formatMoney(part.displayPrice, currency)}</span>
-                                <button
-                                    type="button"
-                                    class="part-row__replace-btn"
-                                    data-replace-build="${idx}"
-                                    data-replace-part="${partIdx}"
-                                    title="Замінити комплектуючу"
-                                    aria-label="Замінити ${escapeHtml(part.categoryLabel)}"
-                                >⇄ Замінити</button>
+                                <div class="part-row__actions">
+                                    ${part.componentId !== null ? `
+                                        <button
+                                            type="button"
+                                            class="part-row__history-btn"
+                                            data-price-history-id="${escapeHtml(part.componentId)}"
+                                            data-price-history-name="${escapeHtml(part.name)}"
+                                            data-price-history-cat="${escapeHtml(part.categoryLabel)}"
+                                            data-price-history-store="${escapeHtml(part.storeName)}"
+                                            title="Історія цін"
+                                            aria-label="Історія цін для ${escapeHtml(part.name)}"
+                                        >
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <polyline points="3 17 9 11 13 15 21 7"></polyline>
+                                                <polyline points="15 7 21 7 21 13"></polyline>
+                                            </svg>
+                                        </button>
+                                    ` : ''}
+                                    <button
+                                        type="button"
+                                        class="part-row__replace-btn"
+                                        data-replace-build="${idx}"
+                                        data-replace-part="${partIdx}"
+                                        title="Замінити комплектуючу"
+                                        aria-label="Замінити ${escapeHtml(part.categoryLabel)}"
+                                    >⇄ Замінити</button>
+                                </div>
                             </div>
                         </div>
                     `).join('');
